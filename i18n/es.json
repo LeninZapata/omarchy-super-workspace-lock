@@ -83,5 +83,6 @@
   "lock.hintOwn": "Escribe la clave de este workspace o la del sistema.",
   "hint.unlock": "desbloquear",
   "hint.clear": "borrar",
-  "hint.leave": "otro workspace"
+  "hint.leave": "otro workspace",
+  "settings.defaultIs": "Por defecto: %1"
 }

@@ -2,6 +2,10 @@
 
 > What changed, by version (newest first; the last 10 are kept).
 
+## 0.4.2 - 2026-12-01 15:12
+---
+- [update] A workspace setting left on "Default" says what the default is under its description (for example "Default: As soon as I leave")
+
 ## 0.4.1 - 2026-11-22 12:00
 ---
 - [update] The workspace tab of the settings is split into the same sections as the General tab (Lock, Inactivity, Password), so "Lock when idle" no longer reads as part of "When to lock"
@@ -50,11 +54,3 @@
 - [new] Marketplace preview image
 - [fix] The settings window opens focused, centered and at its own size (on a scaled screen Omarchy's floating size cut it off), always on the Workspaces tab with the current workspace selected
 - [fix] The bar panel's keyboard cursor starts at the top each time it opens
-
-## 0.3.0 - 2026-11-17 15:35
----
-- [update] Settings window redesigned: Workspaces tab (each workspace as a small monitor, its settings beside it) and General tab, with setting cards and key hints
-- [update] Full keyboard control in settings: arrows move through the list, Enter goes into the options, left/right change a value, Esc goes back
-- [update] Lock screen card: locked monitor, which password it asks for, key hints, and a shake on a wrong password
-- [new] MIT license
-

@@ -83,5 +83,6 @@
   "lock.hintOwn": "Enter this workspace's password, or your system password.",
   "hint.unlock": "unlock",
   "hint.clear": "clear",
-  "hint.leave": "other workspace"
+  "hint.leave": "other workspace",
+  "settings.defaultIs": "Default: %1"
 }

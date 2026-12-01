@@ -121,6 +121,20 @@ FloatingWindow {
     return Settings.effective(settings, id).private ? "private" : "public"
   }
 
+  // En «Por defecto» no se sabía qué valía: la tarjeta lo dice (como Super Keyboard Lock;
+  // Lenin, 2026-12-01). "" si el workspace tiene su propio valor.
+  function defaultNote(field) {
+    if (selectedEntry[field]) return ""
+    var v = defs[field]
+    var label = field === "lockMode" ? t(v === "delay" ? "settings.delay" : "settings.immediate")
+        + (v === "delay" ? " · " + formatDelay(defs.delaySeconds) : "")
+      : field === "idleLock" ? t(v === "on" ? "settings.on" : "settings.off")
+        + (v === "on" ? " · " + formatDelay(defs.idleSeconds) : "")
+      : field === "idleAudio" ? t(v === "wait" ? "settings.idleAudioWait" : "settings.idleAudioLock")
+      : t(v === "own" ? "settings.passwordOwn" : "settings.passwordSystem")
+    return t("settings.defaultIs").replace("%1", label)
+  }
+
   function formatDelay(sec) {
     return sec >= 60 && sec % 60 === 0 ? t("settings.minutes").arg(sec / 60) : t("settings.seconds").arg(sec)
   }
@@ -515,6 +529,7 @@ FloatingWindow {
                 title: win.t("card.lockMode")
                 description: win.t("card.lockMode.desc")
                 hasCursor: win.currentRow === "lockMode"
+                note: win.defaultNote("lockMode")
                 fontFamily: win.fontFamily
                 ButtonGroup {
                   objectName: "wsLockMode"
@@ -559,6 +574,7 @@ FloatingWindow {
                 title: win.t("card.idle")
                 description: win.t("card.idle.desc")
                 hasCursor: win.currentRow === "idle"
+                note: win.defaultNote("idleLock")
                 fontFamily: win.fontFamily
                 ButtonGroup {
                   objectName: "wsIdleLock"
@@ -598,6 +614,7 @@ FloatingWindow {
                 SettingCard {
                   width: parent.width
                   hasCursor: win.currentRow === "idleAudio"
+                  note: win.defaultNote("idleAudio")
                   title: win.t("card.idleAudio")
                   description: win.t("card.idleAudio.desc")
                   fontFamily: win.fontFamily
@@ -619,6 +636,7 @@ FloatingWindow {
                 width: parent.width
                 title: win.t("card.password")
                 hasCursor: win.currentRow === "password"
+                note: win.defaultNote("passwordMode")
                 description: win.t("card.password.desc")
                 fontFamily: win.fontFamily
                 ButtonGroup {

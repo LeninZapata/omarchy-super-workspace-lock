@@ -9,6 +9,8 @@ BorderSurface {
 
   property string title: ""
   property string description: ""
+  // Línea atenuada bajo la descripción: el valor por defecto de una opción en «Por defecto».
+  property string note: ""
   property color foreground: Color.menu.text
   property color accent: Color.accent
   property string fontFamily: Style.font.menuFamily
@@ -64,6 +66,17 @@ BorderSurface {
       color: Qt.darker(card.foreground, 1.5)
       font.family: card.fontFamily
       font.pixelSize: Style.font.caption
+      wrapMode: Text.WordWrap
+    }
+    Text {
+      width: parent.width
+      visible: card.note !== ""
+      textFormat: Text.PlainText
+      text: card.note
+      color: Qt.darker(card.foreground, 1.5)
+      font.family: card.fontFamily
+      font.pixelSize: Style.font.caption
+      font.italic: true
       wrapMode: Text.WordWrap
     }
   }
