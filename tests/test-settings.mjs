@@ -76,4 +76,19 @@ let iw = S.withWorkspaceField(S.withPrivate(S.defaults(), 3, true), 3, 'idleLock
 assert.equal(S.effective(iw, 3).idleLock, 'off');
 assert.deepEqual(plain(S.withWorkspaceField(iw, 3, 'idleLock', null).workspaces), { '3': { private: true } });
 
+// sin actividad → otro workspace (2026-12-07): apagado, 5 min, al 1; 60…7200 s y ws 1…10
+const sd = S.defaults();
+assert.deepEqual([sd.defaults.idleSwitch, sd.defaults.idleSwitchSeconds, sd.defaults.idleSwitchTarget], ['off', 300, 1]);
+assert.deepEqual(plain(S.switchTargets(S.normalize({ workspaces: { '3': { private: true } } }))), {}, 'apagado por defecto');
+let sw = S.normalize({ defaults: { idleSwitch: 'on', idleSwitchSeconds: 600, idleSwitchTarget: 2 },
+  workspaces: { '3': { private: true }, '4': { private: true, idleSwitch: 'off' }, '5': { idleSwitch: 'on' },
+                '6': { private: true, idleSwitchTarget: 6 }, '7': { private: true, idleSwitchSeconds: 30, idleSwitchTarget: 11 },
+                '8': { private: true, idleSwitchSeconds: 120, idleSwitchTarget: 9 } } });
+assert.deepEqual(plain(S.switchTargets(sw)), { '3': { seconds: 600, target: 2 }, '7': { seconds: 600, target: 2 }, '8': { seconds: 120, target: 9 } });
+assert.equal(S.normalize({ defaults: { idleSwitchTarget: 0 } }).defaults.idleSwitchTarget, 1);
+let sw2 = S.withWorkspaceField(S.withPrivate(S.defaults(), 3, true), 3, 'idleSwitch', 'on');
+sw2 = S.withWorkspaceField(sw2, 3, 'idleSwitchTarget', 4);
+assert.deepEqual(plain(S.switchTargets(sw2)), { '3': { seconds: 300, target: 4 } });
+assert.deepEqual(plain(S.withWorkspaceField(sw2, 3, 'idleSwitchTarget', null).workspaces), { '3': { private: true, idleSwitch: 'on' } });
+
 console.log('settings ok');

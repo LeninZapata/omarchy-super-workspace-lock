@@ -2,6 +2,11 @@
 
 > What changed, by version (newest first; the last 10 are kept).
 
+## 0.4.3 - 2026-12-07 18:17
+---
+- [feature] New setting "Switch workspace when idle" (off by default, 5 min, to workspace 1): if you are in a private workspace when the keyboard and mouse sit untouched for that long, Omarchy switches to the workspace you pick, and leaving locks it as usual
+- [update] Idle times go up one minute at a time up to 10 min, then in 5-minute steps up to 2 h (before, 4 or 7 min could not be set)
+
 ## 0.4.2 - 2026-12-01 15:12
 ---
 - [update] A workspace setting left on "Default" says what the default is under its description (for example "Default: As soon as I leave")
@@ -47,10 +52,3 @@
 ---
 - [fix] Switching to a locked workspace no longer flashes its windows for a moment: while a workspace is locked its windows are fully transparent, and they get their exact opacity back when it opens
 - [new] vis.py helper that hides and restores those windows, keeping the original opacity in ~/.local/state/omarchy/super-workspace-lock/hidden.json, with a watcher that gives everything back if the plugin stops
-
-## 0.3.1 - 2026-11-17 18:24
----
-- [new] README with demo recordings
-- [new] Marketplace preview image
-- [fix] The settings window opens focused, centered and at its own size (on a scaled screen Omarchy's floating size cut it off), always on the Workspaces tab with the current workspace selected
-- [fix] The bar panel's keyboard cursor starts at the top each time it opens

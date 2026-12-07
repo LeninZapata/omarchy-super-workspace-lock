@@ -43,12 +43,14 @@ FloatingWindow {
   property string focusArea: "list"
   property int optCursor: 0
   readonly property var rows: tab === "workspaces"
-    ? ["private", "lockMode", "delay", "idle", "idleTime", "idleAudio", "password", "own"].filter(function(r) {
+    ? ["private", "lockMode", "delay", "idle", "idleTime", "idleAudio", "switch", "switchTime", "switchTarget", "password", "own"].filter(function(r) {
         return (r !== "delay" || selectedEffective.lockMode === "delay") && (r !== "own" || selectedEffective.passwordMode === "own")
           && ((r !== "idleTime" && r !== "idleAudio") || selectedEffective.idleLock === "on")
+          && ((r !== "switchTime" && r !== "switchTarget") || selectedEffective.idleSwitch === "on")
       })
-    : ["lockMode", "delay", "idle", "idleTime", "idleAudio", "password", "shortcut", "allowed"].filter(function(r) {
+    : ["lockMode", "delay", "idle", "idleTime", "idleAudio", "switch", "switchTime", "switchTarget", "password", "shortcut", "allowed"].filter(function(r) {
         return (r !== "delay" || defs.lockMode === "delay") && ((r !== "idleTime" && r !== "idleAudio") || defs.idleLock === "on")
+          && ((r !== "switchTime" && r !== "switchTarget") || defs.idleSwitch === "on")
       })
   readonly property string currentRow: focusArea === "options" ? (rows[Math.min(optCursor, rows.length - 1)] || "") : ""
 
@@ -73,7 +75,12 @@ FloatingWindow {
       else if (r === "idleAudio") {
         var ia = cycle(["inherit", "lock", "wait"], selectedEntry.idleAudio || "inherit", dir)
         saveWorkspace("idleAudio", ia === "inherit" ? null : ia)
-      } else if (r === "password") {
+      } else if (r === "switch") {
+        var sw = cycle(["inherit", "off", "on"], selectedEntry.idleSwitch || "inherit", dir)
+        saveWorkspace("idleSwitch", sw === "inherit" ? null : sw)
+      } else if (r === "switchTime") saveWorkspace("idleSwitchSeconds", stepIdle(selectedEffective.idleSwitchSeconds, dir))
+      else if (r === "switchTarget") saveWorkspace("idleSwitchTarget", stepTarget(selectedEffective.idleSwitchTarget, dir))
+      else if (r === "password") {
         var p = cycle(["inherit", "system", "own"], selectedEntry.passwordMode || "inherit", dir)
         saveWorkspace("passwordMode", p === "inherit" ? null : p)
       }
@@ -83,6 +90,9 @@ FloatingWindow {
       else if (r === "idle") saveDefault("idleLock", cycle(["off", "on"], defs.idleLock, dir))
       else if (r === "idleTime") saveDefault("idleSeconds", stepIdle(defs.idleSeconds, dir))
       else if (r === "idleAudio") saveDefault("idleAudio", cycle(["lock", "wait"], defs.idleAudio, dir))
+      else if (r === "switch") saveDefault("idleSwitch", cycle(["off", "on"], defs.idleSwitch, dir))
+      else if (r === "switchTime") saveDefault("idleSwitchSeconds", stepIdle(defs.idleSwitchSeconds, dir))
+      else if (r === "switchTarget") saveDefault("idleSwitchTarget", stepTarget(defs.idleSwitchTarget, dir))
       else if (r === "password") saveDefault("passwordMode", cycle(["system", "own"], defs.passwordMode, dir))
     }
   }
@@ -131,6 +141,8 @@ FloatingWindow {
       : field === "idleLock" ? t(v === "on" ? "settings.on" : "settings.off")
         + (v === "on" ? " · " + formatDelay(defs.idleSeconds) : "")
       : field === "idleAudio" ? t(v === "wait" ? "settings.idleAudioWait" : "settings.idleAudioLock")
+      : field === "idleSwitch" ? t(v === "on" ? "settings.on" : "settings.off")
+        + (v === "on" ? " · " + formatDelay(defs.idleSwitchSeconds) + " · " + t("settings.toWorkspace").arg(defs.idleSwitchTarget) : "")
       : t(v === "own" ? "settings.passwordOwn" : "settings.passwordSystem")
     return t("settings.defaultIs").replace("%1", label)
   }
@@ -148,12 +160,15 @@ FloatingWindow {
   }
 
   // Pasos del tiempo sin actividad (segundos), dentro de 60…7200.
-  readonly property var idleSteps: [60, 120, 300, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200]
+  readonly property var idleSteps: [60, 120, 180, 240, 300, 360, 420, 480, 540, 600, 900, 1200, 1500, 1800, 2100, 2400, 2700, 3000, 3300, 3600, 3900, 4200, 4500, 4800, 5100, 5400, 5700, 6000, 6300, 6600, 6900, 7200]
   function stepIdle(current, dir) {
     var i = idleSteps.indexOf(current)
     if (i === -1) { i = 0; while (i < idleSteps.length - 1 && idleSteps[i] < current) i++ }
     return idleSteps[Math.max(0, Math.min(idleSteps.length - 1, i + dir))]
   }
+
+  // Workspace de destino al cambiar sin actividad: 1…10.
+  function stepTarget(current, dir) { return Math.max(1, Math.min(10, (current || 1) + dir)) }
 
   function modeLabel(mode) { return mode === "delay" ? t("settings.delay") : t("settings.immediate") }
   function passwordLabel(mode) { return mode === "own" ? t("settings.passwordOwn") : t("settings.passwordSystem") }
@@ -630,6 +645,68 @@ FloatingWindow {
                 }
               }
 
+              SettingCard {
+                width: parent.width
+                title: win.t("card.idleSwitch")
+                description: win.t("card.idleSwitch.desc")
+                hasCursor: win.currentRow === "switch"
+                note: win.defaultNote("idleSwitch")
+                fontFamily: win.fontFamily
+                ButtonGroup {
+                  objectName: "wsIdleSwitch"
+                  focusable: false
+                  options: [{ value: "inherit", label: win.t("settings.inherit") },
+                            { value: "off", label: win.t("settings.off") }, { value: "on", label: win.t("settings.on") }]
+                  value: win.selectedEntry.idleSwitch || "inherit"
+                  foreground: win.fg; background: win.bg; accent: win.accent; fontFamily: win.fontFamily; fontSize: Style.font.caption
+                  onChanged: function(v) { win.saveWorkspace("idleSwitch", v === "inherit" ? null : v) }
+                }
+              }
+
+              SettingGroup {
+                width: parent.width
+                visible: win.selectedEffective.idleSwitch === "on"
+                lineColor: win.lineColor
+
+                SettingCard {
+                  width: parent.width
+                  hasCursor: win.currentRow === "switchTime"
+                  title: win.t("card.idleSwitchTime")
+                  description: win.t("card.idleSwitchTime.desc")
+                  fontFamily: win.fontFamily
+                  Button { text: "−"; bordered: true; fontFamily: win.fontFamily; onClicked: win.saveWorkspace("idleSwitchSeconds", win.stepIdle(win.selectedEffective.idleSwitchSeconds, -1)) }
+                  Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Style.space(70)
+                    horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
+                    text: win.formatDelay(win.selectedEffective.idleSwitchSeconds)
+                    color: win.fg; font.family: win.fontFamily; font.pixelSize: Style.font.body; font.bold: true
+                  }
+                  Button { text: "+"; bordered: true; fontFamily: win.fontFamily; onClicked: win.saveWorkspace("idleSwitchSeconds", win.stepIdle(win.selectedEffective.idleSwitchSeconds, 1)) }
+                  Button { visible: win.selectedEntry.idleSwitchSeconds !== undefined; text: win.t("settings.inherit"); bordered: true; fontFamily: win.fontFamily; onClicked: win.saveWorkspace("idleSwitchSeconds", null) }
+                }
+
+                SettingCard {
+                  width: parent.width
+                  hasCursor: win.currentRow === "switchTarget"
+                  title: win.t("card.idleSwitchTarget")
+                  description: win.t("card.idleSwitchTarget.desc")
+                  fontFamily: win.fontFamily
+                  Button { text: "−"; bordered: true; fontFamily: win.fontFamily; onClicked: win.saveWorkspace("idleSwitchTarget", win.stepTarget(win.selectedEffective.idleSwitchTarget, -1)) }
+                  Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Style.space(70)
+                    horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
+                    text: win.t("settings.toWorkspace").arg(win.selectedEffective.idleSwitchTarget)
+                    color: win.fg; font.family: win.fontFamily; font.pixelSize: Style.font.body; font.bold: true
+                  }
+                  Button { text: "+"; bordered: true; fontFamily: win.fontFamily; onClicked: win.saveWorkspace("idleSwitchTarget", win.stepTarget(win.selectedEffective.idleSwitchTarget, 1)) }
+                  Button { visible: win.selectedEntry.idleSwitchTarget !== undefined; text: win.t("settings.inherit"); bordered: true; fontFamily: win.fontFamily; onClicked: win.saveWorkspace("idleSwitchTarget", null) }
+                }
+              }
+
               PanelSectionHeader { text: win.t("section.password").toUpperCase(); foreground: win.fg; fontFamily: win.fontFamily; topPadding: Style.space(6) }
 
               SettingCard {
@@ -804,6 +881,64 @@ FloatingWindow {
                   foreground: win.fg; background: win.bg; accent: win.accent; fontFamily: win.fontFamily; fontSize: Style.font.caption
                   onChanged: function(v) { win.saveDefault("idleAudio", v) }
                 }
+              }
+            }
+
+            SettingCard {
+              width: parent.width
+              title: win.t("card.idleSwitch")
+              description: win.t("card.idleSwitch.desc")
+              hasCursor: win.currentRow === "switch"
+              fontFamily: win.fontFamily
+              ButtonGroup {
+                objectName: "idleSwitchGroup"
+                focusable: false
+                options: [{ value: "off", label: win.t("settings.off") }, { value: "on", label: win.t("settings.on") }]
+                value: win.defs.idleSwitch
+                foreground: win.fg; background: win.bg; accent: win.accent; fontFamily: win.fontFamily; fontSize: Style.font.caption
+                onChanged: function(v) { win.saveDefault("idleSwitch", v) }
+              }
+            }
+
+            SettingGroup {
+              width: parent.width
+              visible: win.defs.idleSwitch === "on"
+              lineColor: win.lineColor
+
+              SettingCard {
+                width: parent.width
+                hasCursor: win.currentRow === "switchTime"
+                title: win.t("card.idleSwitchTime")
+                description: win.t("card.idleSwitchTime.desc")
+                fontFamily: win.fontFamily
+                Button { text: "−"; bordered: true; fontFamily: win.fontFamily; onClicked: win.saveDefault("idleSwitchSeconds", win.stepIdle(win.defs.idleSwitchSeconds, -1)) }
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: Style.space(70)
+                  horizontalAlignment: Text.AlignHCenter
+                  textFormat: Text.PlainText
+                  text: win.formatDelay(win.defs.idleSwitchSeconds)
+                  color: win.fg; font.family: win.fontFamily; font.pixelSize: Style.font.body; font.bold: true
+                }
+                Button { text: "+"; bordered: true; fontFamily: win.fontFamily; onClicked: win.saveDefault("idleSwitchSeconds", win.stepIdle(win.defs.idleSwitchSeconds, 1)) }
+              }
+
+              SettingCard {
+                width: parent.width
+                hasCursor: win.currentRow === "switchTarget"
+                title: win.t("card.idleSwitchTarget")
+                description: win.t("card.idleSwitchTarget.desc")
+                fontFamily: win.fontFamily
+                Button { text: "−"; bordered: true; fontFamily: win.fontFamily; onClicked: win.saveDefault("idleSwitchTarget", win.stepTarget(win.defs.idleSwitchTarget, -1)) }
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: Style.space(70)
+                  horizontalAlignment: Text.AlignHCenter
+                  textFormat: Text.PlainText
+                  text: win.t("settings.toWorkspace").arg(win.defs.idleSwitchTarget)
+                  color: win.fg; font.family: win.fontFamily; font.pixelSize: Style.font.body; font.bold: true
+                }
+                Button { text: "+"; bordered: true; fontFamily: win.fontFamily; onClicked: win.saveDefault("idleSwitchTarget", win.stepTarget(win.defs.idleSwitchTarget, 1)) }
               }
             }
 

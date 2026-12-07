@@ -84,5 +84,12 @@
   "hint.unlock": "desbloquear",
   "hint.clear": "borrar",
   "hint.leave": "otro workspace",
-  "settings.defaultIs": "Por defecto: %1"
+  "settings.defaultIs": "Por defecto: %1",
+  "card.idleSwitch": "Cambiar de workspace por inactividad",
+  "card.idleSwitch.desc": "Si estás en este workspace privado y el teclado y el ratón no se tocan durante un rato, pasa a otro. Al salir se bloquea como siempre.",
+  "card.idleSwitchTime": "Tiempo sin actividad",
+  "card.idleSwitchTime.desc": "Cuánto tiempo sin teclear ni mover el ratón antes de cambiar.",
+  "card.idleSwitchTarget": "Ir a",
+  "card.idleSwitchTarget.desc": "El workspace al que se pasa.",
+  "settings.toWorkspace": "ws %1"
 }

@@ -161,6 +161,16 @@ function idleDue(state, targets, idleMs) {
   return out
 }
 
+// Sin actividad, pasar a otro workspace (2026-12-07): estando en `activeWs` y con `idleMs` sin
+// teclado ni ratón, el workspace al que hay que ir, o 0. `targets` = Settings.switchTargets.
+// Vale esté el privado abierto o ya bloqueado (la tapa también se va de la vista). El servicio
+// lo hace una sola vez por rato quieto.
+function switchDue(targets, idleMs, activeWs) {
+  var t = targets[String(activeWs)]
+  if (!t || !(idleMs >= t.seconds * 1000)) return 0
+  return t.target
+}
+
 // Varios bloqueos a la vez (lockNow de cada uno).
 function lockMany(state, ids) {
   var next = state

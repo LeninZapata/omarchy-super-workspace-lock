@@ -109,8 +109,11 @@ Item {
   // inactividad de Omarchy: vale también con «Stay awake» puesto.
   readonly property int idleGraceSec: 60          // = Settings.IDLE_MIN
   readonly property var idleTargets: Settings.idleTargets(settings)
-  readonly property bool idleWatch: settingsLoaded && Core.hasUnlockedPrivate(lockState)
-                                    && Object.keys(idleTargets).length > 0
+  // switchTargets (2026-12-07): sin actividad, pasar a otro workspace. Se vigila aunque los
+  // privados ya estén bloqueados: también se quita la tapa de la vista.
+  readonly property var switchTargets: Settings.switchTargets(settings)
+  readonly property bool idleWatch: settingsLoaded && ((Core.hasUnlockedPrivate(lockState)
+                                    && Object.keys(idleTargets).length > 0) || Object.keys(switchTargets).length > 0)
   property double idleSince: 0                     // ms; 0 = hay actividad
 
   IdleMonitor {
@@ -118,7 +121,10 @@ Item {
     enabled: root.idleWatch
     timeout: root.idleGraceSec
     respectInhibitors: false
-    onIsIdleChanged: root.idleSince = isIdle ? Date.now() - root.idleGraceSec * 1000 : 0
+    onIsIdleChanged: {
+      root.idleSince = isIdle ? Date.now() - root.idleGraceSec * 1000 : 0
+      root.idleSwitched = false
+    }
   }
 
   Timer {
@@ -131,8 +137,18 @@ Item {
   }
 
   property var idleWaitIds: []
+  property bool idleSwitched: false                // ya se cambió en este rato quieto
   function checkIdle() {
     if (!(idleSince > 0)) return
+    // Primero el cambio de workspace: al salir del privado, este se bloquea por su regla.
+    if (!idleSwitched) {
+      var ws = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
+      var target = Core.switchDue(switchTargets, Date.now() - idleSince, ws)
+      if (target > 0) {
+        idleSwitched = true
+        Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ workspace = "' + target + '" })'])
+      }
+    }
     var due = Core.idleDue(lockState, idleTargets, Date.now() - idleSince)
     if (due.lock.length > 0) setLockState(Core.lockMany(lockState, due.lock))
     if (due.wait.length > 0 && !audioProc.running) {
@@ -552,6 +568,8 @@ Item {
         idleWatch: root.idleWatch,
         idleSince: root.idleSince,
         idleTargets: root.idleTargets,
+        switchTargets: root.switchTargets,
+        idleSwitched: root.idleSwitched,
         settingsOpen: root.settingsOpen,
         language: Commons.I18n.language,
         name: strings.t("plugin.name")

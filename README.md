@@ -51,6 +51,9 @@ it (your system password would too).
   are still in it, once the keyboard and mouse sit untouched for a while (15 minutes by default,
   1 minute to 2 hours). It can lock anyway or wait while audio is playing. It works on its own,
   even with Omarchy's idle lock turned off.
+- **Switch workspace when idle (optional).** Sitting in a private workspace and the keyboard and
+  mouse go untouched for a while (5 minutes by default)? It moves you to another workspace you pick
+  (1 by default), so the private one is out of sight; leaving it locks it as usual.
 - **A heavy blur, not a black screen.** The locked workspace stays exactly as it was (no window
   is moved or closed); it is shown behind a strong blur with a password card on top. The blur is
   Hyprland's own, turned on only while a workspace is locked and put back to your settings when
@@ -119,6 +122,7 @@ Everything can be changed in the settings window (lock icon → **Settings**). T
 | Setting | Default | |
 |---|---|---|
 | When to lock | As soon as I leave | or after some time away (5 s – 1 h) |
+| Switch workspace when idle | Off | on: after 5 min without keyboard or mouse (1 min – 2 h) in that private workspace, go to workspace 1 (or the one you pick, 1 – 10) |
 | Lock when idle | Off | on: after 15 min without keyboard or mouse (1 min – 2 h), locking anyway or waiting while audio plays |
 | Password | System password | or the workspace's own password (the system one still works) |
 | Lock shortcut | `Super+Ctrl+Shift+L` | press a new one to change it |

@@ -84,5 +84,12 @@
   "hint.unlock": "unlock",
   "hint.clear": "clear",
   "hint.leave": "other workspace",
-  "settings.defaultIs": "Default: %1"
+  "settings.defaultIs": "Default: %1",
+  "card.idleSwitch": "Switch workspace when idle",
+  "card.idleSwitch.desc": "If you are in this private workspace when the keyboard and mouse sit untouched for a while, switch to another one. Leaving it locks it as usual.",
+  "card.idleSwitchTime": "Idle time",
+  "card.idleSwitchTime.desc": "How long without typing or moving the mouse before switching.",
+  "card.idleSwitchTarget": "Go to",
+  "card.idleSwitchTarget.desc": "The workspace to switch to.",
+  "settings.toWorkspace": "ws %1"
 }

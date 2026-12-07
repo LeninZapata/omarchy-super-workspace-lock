@@ -114,4 +114,11 @@ assert.deepEqual(plain(C.idleDue(ist, {}, 999999)), { lock: [], wait: [] });
 assert.deepEqual(plain(C.idleDue(ist, targets, 0)), { lock: [], wait: [] });
 assert.deepEqual(plain(C.lockMany(ist, [2, 3]).lockedIds).sort(), [2, 3, 4]);
 
+// sin actividad → otro workspace: solo desde ese privado y cumplido el plazo
+const swt = { '3': { seconds: 300, target: 1 } };
+assert.equal(C.switchDue(swt, 299000, 3), 0);
+assert.equal(C.switchDue(swt, 300000, 3), 1);
+assert.equal(C.switchDue(swt, 900000, 2), 0);
+assert.equal(C.switchDue({}, 900000, 3), 0);
+
 console.log('core ok');

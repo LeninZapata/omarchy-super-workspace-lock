@@ -24,6 +24,11 @@ var IDLE_LOCK = ["off", "on"]
 var IDLE_AUDIO = ["lock", "wait"]
 var IDLE_MIN = 60
 var IDLE_MAX = 7200
+// Sin actividad, pasar a otro workspace (2026-12-07): mismos plazos que el bloqueo por
+// inactividad y un workspace normal (1…10) de destino. Cadenas, por lo mismo que idleLock.
+var IDLE_SWITCH = ["off", "on"]
+var TARGET_MIN = 1
+var TARGET_MAX = 10
 
 function validDelay(v) {
   return typeof v === "number" && Math.floor(v) === v && v >= DELAY_MIN && v <= DELAY_MAX
@@ -33,13 +38,18 @@ function validIdle(v) {
   return typeof v === "number" && Math.floor(v) === v && v >= IDLE_MIN && v <= IDLE_MAX
 }
 
+function validTarget(v) {
+  return typeof v === "number" && Math.floor(v) === v && v >= TARGET_MIN && v <= TARGET_MAX
+}
+
 function defaults() {
   return {
     schemaVersion: SCHEMA_VERSION,
     lockShortcut: "SUPER + CTRL + SHIFT + L",
     lockedAllowedShortcuts: DEFAULT_ALLOWED.slice(),
     defaults: { passwordMode: "system", lockMode: "immediate", delaySeconds: 60,
-                idleLock: "off", idleSeconds: 900, idleAudio: "lock" },
+                idleLock: "off", idleSeconds: 900, idleAudio: "lock",
+                idleSwitch: "off", idleSwitchSeconds: 300, idleSwitchTarget: 1 },
     workspaces: {}
   }
 }
@@ -56,7 +66,9 @@ function normalize(raw) {
               lockedAllowedShortcuts: d.lockedAllowedShortcuts,
               defaults: { passwordMode: d.defaults.passwordMode, lockMode: d.defaults.lockMode,
                           delaySeconds: d.defaults.delaySeconds, idleLock: d.defaults.idleLock,
-                          idleSeconds: d.defaults.idleSeconds, idleAudio: d.defaults.idleAudio }, workspaces: {} }
+                          idleSeconds: d.defaults.idleSeconds, idleAudio: d.defaults.idleAudio,
+                          idleSwitch: d.defaults.idleSwitch, idleSwitchSeconds: d.defaults.idleSwitchSeconds,
+                          idleSwitchTarget: d.defaults.idleSwitchTarget }, workspaces: {} }
 
   var sd = (src.defaults && typeof src.defaults === "object" && !Array.isArray(src.defaults)) ? src.defaults : {}
   if (PASSWORD_MODES.indexOf(sd.passwordMode) !== -1) out.defaults.passwordMode = sd.passwordMode
@@ -65,6 +77,9 @@ function normalize(raw) {
   if (IDLE_LOCK.indexOf(sd.idleLock) !== -1) out.defaults.idleLock = sd.idleLock
   if (validIdle(sd.idleSeconds)) out.defaults.idleSeconds = sd.idleSeconds
   if (IDLE_AUDIO.indexOf(sd.idleAudio) !== -1) out.defaults.idleAudio = sd.idleAudio
+  if (IDLE_SWITCH.indexOf(sd.idleSwitch) !== -1) out.defaults.idleSwitch = sd.idleSwitch
+  if (validIdle(sd.idleSwitchSeconds)) out.defaults.idleSwitchSeconds = sd.idleSwitchSeconds
+  if (validTarget(sd.idleSwitchTarget)) out.defaults.idleSwitchTarget = sd.idleSwitchTarget
 
   if (src.lockShortcut === "" || isChord(src.lockShortcut)) out.lockShortcut = src.lockShortcut
 
@@ -92,6 +107,9 @@ function normalize(raw) {
     if (IDLE_LOCK.indexOf(entry.idleLock) !== -1) clean.idleLock = entry.idleLock
     if (validIdle(entry.idleSeconds)) clean.idleSeconds = entry.idleSeconds
     if (IDLE_AUDIO.indexOf(entry.idleAudio) !== -1) clean.idleAudio = entry.idleAudio
+    if (IDLE_SWITCH.indexOf(entry.idleSwitch) !== -1) clean.idleSwitch = entry.idleSwitch
+    if (validIdle(entry.idleSwitchSeconds)) clean.idleSwitchSeconds = entry.idleSwitchSeconds
+    if (validTarget(entry.idleSwitchTarget)) clean.idleSwitchTarget = entry.idleSwitchTarget
     for (var k in clean) { out.workspaces[String(id)] = clean; break }
   }
   return out
@@ -143,7 +161,10 @@ function effective(settings, id) {
     delaySeconds: w.delaySeconds || s.defaults.delaySeconds,
     idleLock: w.idleLock || s.defaults.idleLock,
     idleSeconds: w.idleSeconds || s.defaults.idleSeconds,
-    idleAudio: w.idleAudio || s.defaults.idleAudio
+    idleAudio: w.idleAudio || s.defaults.idleAudio,
+    idleSwitch: w.idleSwitch || s.defaults.idleSwitch,
+    idleSwitchSeconds: w.idleSwitchSeconds || s.defaults.idleSwitchSeconds,
+    idleSwitchTarget: w.idleSwitchTarget || s.defaults.idleSwitchTarget
   }
 }
 
@@ -165,6 +186,19 @@ function idleTargets(settings) {
   for (var i = 0; i < ids.length; i++) {
     var e = effective(settings, ids[i])
     if (e.idleLock === "on") out[String(ids[i])] = { seconds: e.idleSeconds, audio: e.idleAudio }
+  }
+  return out
+}
+
+// { id: { seconds, target } } de los privados que, sin actividad, pasan a otro workspace (para
+// Core.switchDue). Fuera los que tienen de destino a sí mismos.
+function switchTargets(settings) {
+  var out = {}
+  var ids = privateIds(normalize(settings))
+  for (var i = 0; i < ids.length; i++) {
+    var e = effective(settings, ids[i])
+    if (e.idleSwitch === "on" && e.idleSwitchTarget !== ids[i])
+      out[String(ids[i])] = { seconds: e.idleSwitchSeconds, target: e.idleSwitchTarget }
   }
   return out
 }
