@@ -100,7 +100,7 @@ FloatingWindow {
   // Enter sobre la tarjeta actual: lo que se edita (clave propia, capturar un atajo).
   function activateRow() {
     var r = currentRow
-    if (r === "own") ownNew.forceActiveFocus()
+    if (r === "own" && !selectedLocked) ownNew.forceActiveFocus()
     else if (r === "shortcut") startCapture("lockShortcut")
     else if (r === "allowed") startCapture("allowed")
   }
@@ -198,6 +198,7 @@ FloatingWindow {
   }
 
   function saveOwn() {
+    if (selectedLocked) { ownNew.clear(); ownRepeat.clear(); ownMessage = ""; keys.forceActiveFocus(); return }
     if (ownNew.value.length === 0 || ownRepeat.value.length === 0) { ownMessage = t("settings.ownEmpty"); return }
     if (ownNew.value !== ownRepeat.value) {
       ownMessage = t("settings.ownMismatch")
@@ -212,8 +213,10 @@ FloatingWindow {
   }
 
   function ownStatusText() {
+    if (selectedLocked) return t("detail.ownLocked")
     if (ownMessage) return ownMessage
     var st = service ? service.ownStatus : ""
+    if (st === "locked") return t("detail.ownLocked")
     if (st === "saved") return t("settings.ownSaved")
     if (st === "removed") return t("settings.ownRemoved")
     if (st === "error") return t("settings.ownError")
@@ -738,6 +741,8 @@ FloatingWindow {
                 PasswordField {
                   id: ownNew
                   objectName: "ownNew"
+                  enabled: !win.selectedLocked
+                  opacity: enabled ? 1 : 0.5
                   implicitWidth: Style.space(190)
                   implicitHeight: Style.space(34)
                   placeholder: win.t("settings.ownNew")
@@ -747,14 +752,16 @@ FloatingWindow {
                 PasswordField {
                   id: ownRepeat
                   objectName: "ownRepeat"
+                  enabled: !win.selectedLocked
+                  opacity: enabled ? 1 : 0.5
                   implicitWidth: Style.space(190)
                   implicitHeight: Style.space(34)
                   placeholder: win.t("settings.ownRepeat")
                   onSubmitted: function(pw) { ownRepeat.value = pw; win.saveOwn() }
                   onEscaped: keys.forceActiveFocus()
                 }
-                Button { anchors.verticalCenter: parent.verticalCenter; text: win.t("settings.ownSave"); bordered: true; fontFamily: win.fontFamily; onClicked: win.saveOwn() }
-                Button { anchors.verticalCenter: parent.verticalCenter; visible: win.selectedHasOwn; text: win.t("settings.ownRemove"); bordered: true; fontFamily: win.fontFamily; onClicked: win.service.removeOwnPassword(win.selectedWorkspace) }
+                Button { anchors.verticalCenter: parent.verticalCenter; text: win.t("settings.ownSave"); bordered: true; fontFamily: win.fontFamily; enabled: !win.selectedLocked; opacity: enabled ? 1 : 0.5; onClicked: win.saveOwn() }
+                Button { anchors.verticalCenter: parent.verticalCenter; visible: win.selectedHasOwn; text: win.t("settings.ownRemove"); bordered: true; fontFamily: win.fontFamily; enabled: !win.selectedLocked; opacity: enabled ? 1 : 0.5; onClicked: win.service.removeOwnPassword(win.selectedWorkspace) }
               }
             }
           }

@@ -228,10 +228,13 @@ Item {
   // Clave propia (B5). La clave va a hash.py por stdin y se borra en cuanto se
   // escribe; de passwords.json el servicio solo mira QUÉ workspaces tienen entrada.
   property var ownPasswordIds: []
-  property string ownStatus: ""      // "", "busy", "saved", "removed", "error"
+  property string ownStatus: ""      // "", "busy", "saved", "removed", "error", "locked"
 
+  // Con el workspace bloqueado no se toca su clave (Core.canSetOwnPassword): la ventana
+  // ya lo impide, y aquí se vuelve a mirar por si llega de otro lado o se bloqueó entre medias.
   function setOwnPassword(id, password) {
-    if (ownProc.running || !(id > 0) || !password) return
+    if (ownProc.running || !password) return
+    if (!Core.canSetOwnPassword(lockState, id)) { ownStatus = "locked"; return }
     ownStatus = "busy"
     ownProc.secret = password
     ownProc.mode = "set"
@@ -239,7 +242,8 @@ Item {
   }
 
   function removeOwnPassword(id) {
-    if (ownProc.running || !(id > 0)) return
+    if (ownProc.running) return
+    if (!Core.canSetOwnPassword(lockState, id)) { ownStatus = "locked"; return }
     ownStatus = "busy"
     ownProc.secret = ""
     ownProc.mode = "remove"

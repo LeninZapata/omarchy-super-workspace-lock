@@ -2,6 +2,10 @@
 
 > What changed, by version (newest first; the last 10 are kept).
 
+## 0.4.5 - 2026-12-08 00:35
+---
+- [fix] The password of a locked workspace can no longer be set or removed from the settings: its "Own password" card is greyed out with "Locked — unlock it to change its password", and the service refuses the change too. Before, anyone at the computer could give a locked workspace a new password of their own and open it with it. Reported in the marketplace review
+
 ## 0.4.4 - 2026-12-07 22:25
 ---
 - [fix] The keyboard could stay "stuck" (only the allowed shortcuts worked) with no lock screen in sight: when the idle lock and the idle switch fired at the same moment, leaving the locked mode could reach Hyprland before entering it. Entering and leaving now run in order, and if Hyprland is ever left in the locked mode without the lock screen, the plugin leaves it on its own

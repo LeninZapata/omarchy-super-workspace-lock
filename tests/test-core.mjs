@@ -38,8 +38,11 @@ assert.deepEqual(plain(before.lockedIds), [4]);
 let r = C.start([5]);
 assert.equal(C.canSetPrivate(r, 5, false), false);
 assert.equal(C.canSetPrivate(r, 5, true), true);
+assert.equal(C.canSetOwnPassword(r, 5), false, 'bloqueado: su clave no se cambia');
+assert.equal(C.canSetOwnPassword(r, 0), false);
 r = C.unlockOk(r, 5);
 assert.equal(C.canSetPrivate(r, 5, false), true);
+assert.equal(C.canSetOwnPassword(r, 5), true);
 
 // recargar ajustes no abre lo bloqueado aunque ya no sea privado
 r = C.syncPrivate(C.start([6]), [7]);

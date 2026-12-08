@@ -35,7 +35,8 @@ defaults every workspace inherits.
 
 **A workspace can have a password of its own.** Type it twice in the settings and it is kept only
 as a scrypt hash. Then Super+Ctrl+Shift+L locks the workspace you are on, and that password opens
-it (your system password would too).
+it (your system password would too). While the workspace is locked its password can't be
+changed or removed: unlock it first.
 
 ![A password of its own for workspace 4, then Super+Ctrl+Shift+L locks it and that password opens it](docs/demo/own-password.gif)
 

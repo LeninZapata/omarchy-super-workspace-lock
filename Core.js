@@ -98,6 +98,13 @@ function canSetPrivate(state, id, value) {
   return !!value || !isLocked(state, id)
 }
 
+// Poner o quitar la clave propia de un workspace bloqueado se rechaza (reparo de HANCORE-linux
+// a la 0.4.2, #16474): desde los ajustes se cambiaría su clave sin dar ninguna y se entraría con
+// la nueva. Para cambiarla, primero se desbloquea (y eso ya pide clave).
+function canSetOwnPassword(state, id) {
+  return id > 0 && !isLocked(state, id)
+}
+
 // Workspaces que lista el panel: 1..base siempre, más los que existen por encima
 // y los privados (aunque hoy no existan). Ordenados, sin repetir.
 function panelIds(existingIds, privateIds, base) {
