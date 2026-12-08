@@ -25,7 +25,9 @@ assert.equal(map['SUPER + C'], undefined);
 
 const { lua, missing } = G.enterLua(['SUPER + TAB', 'super ctrl + l', 'SUPER + 9'], map);
 assert.deepEqual([...missing], ['SUPER + 9']);
-assert.ok(lua.includes('hl.bind([[SUPER + TAB]], hl.dsp.focus({ workspace = "m+1" }))'));
+assert.ok(lua.includes('table.insert(__swl_locked_binds, hl.bind([[SUPER + TAB]], hl.dsp.focus({ workspace = "m+1" })))'));
+assert.ok(lua.indexOf('b:remove()') < lua.indexOf('hl.define_submap('), 'se quitan los atajos anteriores antes de volver a definir el submap');
+assert.ok(lua.includes('__swl_locked_binds = {}'));
 assert.ok(lua.includes('hl.dsp.exec_cmd([[omarchy-system-lock]])'));
 assert.ok(lua.includes('hl.define_submap([[swl-locked]]'));
 assert.ok(!lua.includes('window.close'), 'un atajo no permitido no entra al submap');

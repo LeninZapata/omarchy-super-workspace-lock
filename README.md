@@ -139,6 +139,9 @@ Everything can be changed in the settings window (lock icon → **Settings**). T
 The folders are owner-only (`700`, files `600`), enforced at every shell start. Whether a workspace
 is locked is never saved: after a restart every private workspace starts locked.
 
+What locked, when and why (idle, leaving the workspace, the shortcut, the session lock…) goes to
+the journal, without passwords or window titles: `journalctl --user -t super-workspace-lock`.
+
 ## Known limits
 
 This is visual, personal privacy: it keeps what is on a workspace away from someone looking at
@@ -159,6 +162,10 @@ omarchy-shell leninzapata.super-workspace-lock setPrivate 2 true    # make works
 omarchy-shell leninzapata.super-workspace-lock lockCurrent          # lock the workspace you are on
 omarchy-shell leninzapata.super-workspace-lock openSettings
 ```
+
+If the keyboard ever seems stuck on a locked workspace's allowed shortcuts with no lock screen
+showing, `hyprctl dispatch 'hl.dsp.submap("reset")'` gives it back (the plugin also does this on
+its own when it notices).
 
 ## Changelog
 

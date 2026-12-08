@@ -2,6 +2,12 @@
 
 > What changed, by version (newest first; the last 10 are kept).
 
+## 0.4.4 - 2026-12-07 22:25
+---
+- [fix] The keyboard could stay "stuck" (only the allowed shortcuts worked) with no lock screen in sight: when the idle lock and the idle switch fired at the same moment, leaving the locked mode could reach Hyprland before entering it. Entering and leaving now run in order, and if Hyprland is ever left in the locked mode without the lock screen, the plugin leaves it on its own
+- [fix] Each lock no longer adds another copy of the allowed shortcuts to Hyprland (they piled up until the next Hyprland reload); a Hyprland reload while locked also leaves the locked mode cleanly before entering it again
+- [new] A log of what locked, when and why (idle, leaving, shortcut, session lock…), and of each time the locked mode starts and ends: `journalctl --user -t super-workspace-lock`
+
 ## 0.4.3 - 2026-12-07 18:17
 ---
 - [feature] New setting "Switch workspace when idle" (off by default, 5 min, to workspace 1): if you are in a private workspace when the keyboard and mouse sit untouched for that long, Omarchy switches to the workspace you pick, and leaving locks it as usual
@@ -47,8 +53,3 @@
 - [update] A locked workspace now arrives already covered: it carries a cover window of its own (blurred wallpaper and the lock card) that slides in with Hyprland's switch animation, so nothing of it, not even the bare wallpaper, shows while switching
 - [new] LockCard.qml, the lock card shared by the lock layer and the covers
 - [fix] The lock layer's card appears once the switch animation ends, aligned over the cover's, instead of showing two cards while the workspace slides in
-
-## 0.3.2 - 2026-11-17 18:35
----
-- [fix] Switching to a locked workspace no longer flashes its windows for a moment: while a workspace is locked its windows are fully transparent, and they get their exact opacity back when it opens
-- [new] vis.py helper that hides and restores those windows, keeping the original opacity in ~/.local/state/omarchy/super-workspace-lock/hidden.json, with a watcher that gives everything back if the plugin stops

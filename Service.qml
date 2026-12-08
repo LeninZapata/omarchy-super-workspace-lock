@@ -54,9 +54,9 @@ Item {
       // (un workspace que dejó de ser privado con el shell apagado).
       Quickshell.execDetached(["python3", "-I", visScript, "sync"].concat(started.lockedIds.map(String)))
       lockState = started
-      setLockState(Core.focusChanged(started, -1, activeWorkspaceId > 0 ? activeWorkspaceId : -1, Date.now(), {}))
+      setLockState(Core.focusChanged(started, -1, activeWorkspaceId > 0 ? activeWorkspaceId : -1, Date.now(), {}), "start")
     } else {
-      setLockState(Core.syncPrivate(lockState, ids))
+      setLockState(Core.syncPrivate(lockState, ids), "settings")
     }
   }
 
@@ -64,7 +64,7 @@ Item {
     settings = Settings.withPrivate(settings, id, value)
     settingsBroken = false
     settingsFile.setText(JSON.stringify(settings, null, 2) + "\n")
-    setLockState(Core.syncPrivate(lockState, Settings.privateIds(settings)))
+    setLockState(Core.syncPrivate(lockState, Settings.privateIds(settings)), "settings")
   }
 
   // ------------------------------------------------------------- retardo (B)
@@ -76,7 +76,7 @@ Item {
     running: Core.hasPending(root.lockState)
     onTriggered: {
       var next = Core.tick(root.lockState, Date.now())
-      if (next !== root.lockState) root.setLockState(next)
+      if (next !== root.lockState) root.setLockState(next, "delay")
     }
   }
 
@@ -97,7 +97,7 @@ Item {
   Process {
     id: sessionProc
     stdout: StdioCollector {
-      onStreamFinished: if (text.trim() === "true") root.setLockState(Core.sessionLocked(root.lockState))
+      onStreamFinished: if (text.trim() === "true") root.setLockState(Core.sessionLocked(root.lockState), "session lock")
     }
   }
 
@@ -146,11 +146,12 @@ Item {
       var target = Core.switchDue(switchTargets, Date.now() - idleSince, ws)
       if (target > 0) {
         idleSwitched = true
+        log("idle " + Math.round((Date.now() - idleSince) / 1000) + "s on ws " + ws + ": switch to ws " + target)
         Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ workspace = "' + target + '" })'])
       }
     }
     var due = Core.idleDue(lockState, idleTargets, Date.now() - idleSince)
-    if (due.lock.length > 0) setLockState(Core.lockMany(lockState, due.lock))
+    if (due.lock.length > 0) setLockState(Core.lockMany(lockState, due.lock), "idle " + Math.round((Date.now() - idleSince) / 1000) + "s")
     if (due.wait.length > 0 && !audioProc.running) {
       idleWaitIds = due.wait
       audioProc.exec(["pactl", "list", "sinks", "short"])
@@ -164,7 +165,7 @@ Item {
     stdout: StdioCollector {
       onStreamFinished: {
         var playing = /\tRUNNING\s*$/m.test(text)
-        if (!playing && root.idleSince > 0) root.setLockState(Core.lockMany(root.lockState, root.idleWaitIds))
+        if (!playing && root.idleSince > 0) root.setLockState(Core.lockMany(root.lockState, root.idleWaitIds), "idle, no audio")
         root.idleWaitIds = []
       }
     }
@@ -199,12 +200,12 @@ Item {
 
   // Bloquear ya un workspace concreto (botón del panel). Si es el activo, sale la capa.
   function lockWorkspace(id) {
-    if (id > 0) setLockState(Core.lockNow(lockState, id))
+    if (id > 0) setLockState(Core.lockNow(lockState, id), "panel")
   }
 
   // Bloquear ya el workspace activo (atajo / IPC). En uno público: bloqueo puntual.
   function lockCurrent() {
-    if (activeWorkspaceId > 0) setLockState(Core.lockNow(lockState, activeWorkspaceId))
+    if (activeWorkspaceId > 0) setLockState(Core.lockNow(lockState, activeWorkspaceId), "shortcut")
   }
 
   // ------------------------------------------------------------ ventana de ajustes (B)
@@ -220,7 +221,7 @@ Item {
     settings = Settings.normalize(next)
     settingsBroken = false
     settingsFile.setText(JSON.stringify(settings, null, 2) + "\n")
-    setLockState(Core.syncPrivate(lockState, Settings.privateIds(settings)))
+    setLockState(Core.syncPrivate(lockState, Settings.privateIds(settings)), "settings")
     return "ok"
   }
 
@@ -314,13 +315,22 @@ Item {
     onFileChanged: reload()
   }
 
-  function setLockState(next) {
+  // `why` = qué lo disparó, para el registro (journalctl -t super-workspace-lock).
+  function setLockState(next, why) {
     var before = lockState ? lockState.lockedIds : []
     lockState = next
     activeLocked = Core.isLocked(next, activeWorkspaceId)
+    var locked = next.lockedIds.filter(function(id) { return before.indexOf(id) === -1 })
+    var opened = before.filter(function(id) { return next.lockedIds.indexOf(id) === -1 })
+    if (locked.length > 0) log("lock ws " + locked.join(",") + " (" + (why || "?") + ") · active ws " + activeWorkspaceId)
+    if (opened.length > 0) log("unlock ws " + opened.join(",") + " (" + (why || "?") + ") · active ws " + activeWorkspaceId)
     syncVisibility(before, next.lockedIds)
     syncCovers()
   }
+
+  // Registro (2026-12-07): qué se bloqueó, cuándo y por qué, y cada entrada/salida del
+  // submap. Va al journal: `journalctl --user -t super-workspace-lock`. Sin claves ni títulos.
+  function log(msg) { Quickshell.execDetached(["logger", "-t", "super-workspace-lock", msg]) }
 
   // ------------------------------------------------------- ventanas invisibles
   // Las ventanas de un workspace bloqueado van a opacidad 0 (vis.py guarda y devuelve
@@ -409,8 +419,9 @@ Item {
     var id = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
     if (id <= 0 || id === activeWorkspaceId) return
     var next = Core.focusChanged(lockState, activeWorkspaceId, id, Date.now(), Settings.delays(settings))
+    var left = activeWorkspaceId
     activeWorkspaceId = id
-    setLockState(next)
+    setLockState(next, "left ws " + left + " for ws " + id)
   }
 
   Connections {
@@ -438,13 +449,43 @@ Item {
       var g = Gate.enterLua(settings.lockedAllowedShortcuts, records)
       missingAllowed = g.missing
       gateOn = true
-      gateProc.exec(["hyprctl", "eval", g.lua])
+      log("submap enter · ws " + activeWorkspaceId)
+      gateSend("enter", g.lua)
       var wd = Gate.watchdogCmd(shellPid)
       if (wd) Quickshell.execDetached(wd)
     } else if (!activeLocked && gateOn) {
       gateOn = false
       blurActive = false
-      Quickshell.execDetached(["hyprctl", "eval", Gate.exitLua(prevBlur)])
+      log("submap exit · ws " + activeWorkspaceId)
+      gateSend("exit", Gate.exitLua(prevBlur))
+    }
+  }
+
+  // Entrar y salir del submap van EN ORDEN, uno tras otro. Antes la entrada iba por
+  // gateProc y la salida suelta (execDetached): si el bloqueo y el cambio de workspace
+  // por inactividad caían en el mismo tic, la salida podía llegar a Hyprland antes que
+  // la entrada y el submap quedaba puesto sin capa (2026-12-07, teclado «trabado»).
+  property var gateQueue: []
+  property string gateRunning: ""
+  function gateSend(kind, lua) {
+    gateQueue = gateQueue.concat([{ kind: kind, lua: lua }])
+    gatePump()
+  }
+  function gatePump() {
+    if (gateProc.running || gateQueue.length === 0) return
+    var next = gateQueue[0]
+    gateQueue = gateQueue.slice(1)
+    gateRunning = next.kind
+    gateProc.exec(["hyprctl", "eval", next.lua])
+  }
+
+  // Red de seguridad: Hyprland avisa de cada cambio de submap. Si queda en el nuestro sin
+  // que el plugin lo haya pedido (ni capa), se sale. Cubre lo que el vigía no: el shell
+  // sigue vivo pero el estado de Hyprland y el del plugin no coinciden.
+  function checkSubmap(name) {
+    if (name === Gate.SUBMAP && !gateOn && gateQueue.length === 0 && gateRunning === "") {
+      log("submap " + Gate.SUBMAP + " without lock layer: leaving it")
+      gateSend("exit", Gate.exitLua(prevBlur))
     }
   }
 
@@ -465,6 +506,9 @@ Item {
 
   function refreshHyprland() {
     blurActive = false
+    // Una recarga NO saca del submap: si estaba puesto, se sale; applyGate vuelve a entrar
+    // en cuanto haya caché y blur, si sigue bloqueado.
+    if (gateOn) { log("hyprland reload: submap reset"); gateSend("exit", 'hl.dispatch(hl.dsp.submap("reset"))') }
     gateOn = false
     recordsReady = false
     prevBlur = null
@@ -497,10 +541,21 @@ Item {
     }
   }
 
-  // Cuando hyprctl eval terminó, el blur ya está activo: la capa puede aclararse.
+  // Cuando la entrada terminó, el blur ya está activo: la capa puede aclararse.
   Process {
     id: gateProc
-    onExited: if (root.gateOn) root.blurActive = true
+    onExited: {
+      if (root.gateRunning === "enter" && root.gateOn) root.blurActive = true
+      root.gateRunning = ""
+      root.gatePump()
+      // Se comprueba al final de cada tanda: lo que dice Hyprland contra lo pedido.
+      if (root.gateQueue.length === 0 && !root.gateOn) submapCheckTimer.restart()
+    }
+  }
+  Timer { id: submapCheckTimer; interval: 400; onTriggered: if (!submapProc.running) submapProc.exec(["hyprctl", "submap"]) }
+  Process {
+    id: submapProc
+    stdout: StdioCollector { onStreamFinished: root.checkSubmap(text.trim()) }
   }
 
   Connections {
@@ -508,6 +563,7 @@ Item {
     function onRawEvent(event) {
       // Una recarga de Hyprland borra reglas, submap y blur pedidos en caliente.
       if (event && event.name === "configreloaded") reloadTimer.restart()
+      if (event && event.name === "submap") root.checkSubmap(String(event.data || "").trim())
       if (event && (event.name === "openwindow" || event.name === "movewindowv2")
           && root.lockState.lockedIds.length > 0) rehideTimer.restart()
     }
@@ -539,7 +595,7 @@ Item {
     useOwnPassword: Settings.effective(root.settings, root.activeWorkspaceId).passwordMode === "own"
     coverReady: root.activeCoverReady
     revealDelay: root.workspaceAnimMs + 60
-    onUnlocked: function(id) { root.authError = ""; root.setLockState(Core.unlockOk(root.lockState, id)) }
+    onUnlocked: function(id) { root.authError = ""; root.setLockState(Core.unlockOk(root.lockState, id), "password") }
     onErrorReported: function(key) { root.authError = key }
   }
 
@@ -558,6 +614,7 @@ Item {
         locked: root.lockState.lockedIds,
         pending: root.lockState.pending,
         gateOn: root.gateOn,
+        gateQueue: root.gateQueue.length,
         blurActive: root.blurActive,
         allowedMissing: root.missingAllowed,
         authError: root.authError,

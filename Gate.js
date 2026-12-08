@@ -84,6 +84,17 @@ function focusSettingsLua() {
     + 'hl.dispatch(hl.dsp.focus({ window = sel }))'
 }
 
+// Variable global del Lua de Hyprland (sobrevive entre `hyprctl eval`, no a una recarga)
+// con los atajos que se pusieron en el submap la última vez.
+var BINDS_VAR = "__swl_locked_binds"
+
+// Quita del submap los atajos de la vez anterior. hl.define_submap AÑADE, no reemplaza:
+// sin esto cada bloqueo sumaba otra copia (2026-12-07: 832 atajos tras 65 bloqueos).
+// hl.unbind no sirve: quita la tecla de TODOS los submaps, también la normal.
+function clearSubmapLua() {
+  return "for _, b in ipairs(" + BINDS_VAR + " or {}) do pcall(function() b:remove() end) end; " + BINDS_VAR + " = {}"
+}
+
 // Al mostrar la capa. Devuelve { lua, missing } (missing = permitidos sin acción en el caché).
 function enterLua(allowed, records) {
   var binds = [], missing = []
@@ -92,9 +103,10 @@ function enterLua(allowed, records) {
     if (!c) continue
     var rec = records[c]
     if (!rec) { missing.push(c); continue }
-    binds.push("pcall(function() hl.bind(" + luaStr(c) + ", " + actionLua(rec) + ") end)")
+    binds.push("pcall(function() table.insert(" + BINDS_VAR + ", hl.bind(" + luaStr(c) + ", " + actionLua(rec) + ")) end)")
   }
   var lua = "hl.config({ decoration = { blur = { enabled = true, size = " + BLUR.size + ", passes = " + BLUR.passes + " } } }); "
+    + clearSubmapLua() + "; "
     + "hl.define_submap(" + luaStr(SUBMAP) + ", function() " + binds.join("; ") + " end); "
     + "hl.dispatch(hl.dsp.submap(" + luaStr(SUBMAP) + "))"
   return { lua: lua, missing: missing }
