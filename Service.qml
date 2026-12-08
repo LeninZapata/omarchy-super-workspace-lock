@@ -216,9 +216,17 @@ Item {
 
   // Guarda unos ajustes completos (la ventana de ajustes). Normaliza, escribe y
   // aplica: privados, atajo (onSettingsChanged) y retardos en el próximo cambio.
+  // El modo de clave propio de un workspace bloqueado no se cambia (la ventana ya lo impide);
+  // lo que cambie por Default lo hereda solo desde el próximo bloqueo (Core.freezeAuth).
   function saveSettings(next) {
     if (!settingsLoaded) return "error: settings not loaded"
-    settings = Settings.normalize(next)
+    var clean = Settings.normalize(next)
+    for (var i = 0; i < lockState.lockedIds.length; i++) {
+      var k = String(lockState.lockedIds[i])
+      var was = (settings.workspaces[k] || {}).passwordMode, now = (clean.workspaces[k] || {}).passwordMode
+      if (was !== now) return "error: locked"
+    }
+    settings = clean
     settingsBroken = false
     settingsFile.setText(JSON.stringify(settings, null, 2) + "\n")
     setLockState(Core.syncPrivate(lockState, Settings.privateIds(settings)), "settings")
@@ -322,6 +330,7 @@ Item {
   // `why` = qué lo disparó, para el registro (journalctl -t super-workspace-lock).
   function setLockState(next, why) {
     var before = lockState ? lockState.lockedIds : []
+    next = Core.freezeAuth(lockState, next, passwordModes(next.lockedIds))
     lockState = next
     activeLocked = Core.isLocked(next, activeWorkspaceId)
     var locked = next.lockedIds.filter(function(id) { return before.indexOf(id) === -1 })
@@ -330,6 +339,18 @@ Item {
     if (opened.length > 0) log("unlock ws " + opened.join(",") + " (" + (why || "?") + ") · active ws " + activeWorkspaceId)
     syncVisibility(before, next.lockedIds)
     syncCovers()
+  }
+
+  // Modo de clave de los ajustes de ahora para esos workspaces ({ id: "own"|"system" }).
+  function passwordModes(ids) {
+    var out = {}
+    for (var i = 0; i < ids.length; i++) out[String(ids[i])] = Settings.effective(settings, ids[i]).passwordMode
+    return out
+  }
+
+  // Con qué clave se abre `id`: la que tenía al bloquearse, aunque luego cambien los ajustes.
+  function usesOwnPassword(id) {
+    return Core.authMode(lockState, id, Settings.effective(settings, id).passwordMode) === "own"
   }
 
   // Registro (2026-12-07): qué se bloqueó, cuándo y por qué, y cada entrada/salida del
@@ -406,7 +427,7 @@ Item {
       required property var modelData
       workspaceId: modelData
       strings: root.translations
-      useOwnPassword: Settings.effective(root.settings, modelData).passwordMode === "own"
+      useOwnPassword: root.usesOwnPassword(modelData)
       visible: true
     }
   }
@@ -596,7 +617,7 @@ Item {
     workspaceId: root.activeWorkspaceId
     strings: strings
     blurActive: root.blurActive
-    useOwnPassword: Settings.effective(root.settings, root.activeWorkspaceId).passwordMode === "own"
+    useOwnPassword: root.usesOwnPassword(root.activeWorkspaceId)
     coverReady: root.activeCoverReady
     revealDelay: root.workspaceAnimMs + 60
     onUnlocked: function(id) { root.authError = ""; root.setLockState(Core.unlockOk(root.lockState, id), "password") }
@@ -617,6 +638,7 @@ Item {
         settingsBroken: root.settingsBroken,
         locked: root.lockState.lockedIds,
         pending: root.lockState.pending,
+        authModes: root.lockState.authModes || {},
         gateOn: root.gateOn,
         gateQueue: root.gateQueue.length,
         blurActive: root.blurActive,

@@ -22,6 +22,7 @@ function without(ids, id) {
 function make(state, changes) {
   var out = { privateIds: state.privateIds, lockedIds: state.lockedIds,
               previousWorkspaceId: state.previousWorkspaceId, pending: state.pending || {} }
+  if (state.authModes) out.authModes = state.authModes
   for (var k in changes) out[k] = changes[k]
   return out
 }
@@ -103,6 +104,28 @@ function canSetPrivate(state, id, value) {
 // la nueva. Para cambiarla, primero se desbloquea (y eso ya pide clave).
 function canSetOwnPassword(state, id) {
   return id > 0 && !isLocked(state, id)
+}
+
+// Modo de clave CONGELADO al bloquear (reparo de HANCORE-linux a la 0.4.5, #16474): cambiar
+// en los ajustes el modo de un workspace bloqueado —el suyo o el de Default que hereda— no
+// cambia con qué clave se abre hasta desbloquearlo. `modes` = { id: "own"|"system" } con el
+// modo de los ajustes de ahora; solo se mira para los que se bloquean en esta transición.
+// Los que siguen bloqueados conservan el suyo; los que se abren, lo pierden.
+function freezeAuth(prev, next, modes) {
+  var was = prev ? prev.lockedIds : []
+  var old = (prev && prev.authModes) || {}
+  var out = {}
+  for (var i = 0; i < next.lockedIds.length; i++) {
+    var k = String(next.lockedIds[i])
+    out[k] = was.indexOf(next.lockedIds[i]) !== -1 && old[k] ? old[k] : (modes && modes[k] === "own" ? "own" : "system")
+  }
+  return make(next, { authModes: out })
+}
+
+// Con qué clave se abre `id`: la congelada al bloquearlo o, si no hay, `fallback`.
+function authMode(state, id, fallback) {
+  var m = (state.authModes || {})[String(id)]
+  return m || fallback
 }
 
 // Workspaces que lista el panel: 1..base siempre, más los que existen por encima

@@ -2,6 +2,10 @@
 
 > What changed, by version (newest first; the last 10 are kept).
 
+## 0.4.6 - 2026-12-08 08:30
+---
+- [fix] Changing the password type (own or system) in the settings no longer changes how a locked workspace opens: the type it had when it locked is kept until it is unlocked. Its "Password" selector is greyed out with "Locked — unlock it to change its password type", the service refuses the change too, and changing the type under Default only applies to locked workspaces from their next lock. Reported in the marketplace review
+
 ## 0.4.5 - 2026-12-08 00:35
 ---
 - [fix] The password of a locked workspace can no longer be set or removed from the settings: its "Own password" card is greyed out with "Locked — unlock it to change its password", and the service refuses the change too. Before, anyone at the computer could give a locked workspace a new password of their own and open it with it. Reported in the marketplace review

@@ -44,6 +44,25 @@ r = C.unlockOk(r, 5);
 assert.equal(C.canSetPrivate(r, 5, false), true);
 assert.equal(C.canSetOwnPassword(r, 5), true);
 
+// el modo de clave se congela al bloquear: cambiarlo en los ajustes no cambia el bloqueo
+let a = C.freezeAuth(null, C.start([3]), { 3: 'own' });
+assert.equal(C.authMode(a, 3, 'system'), 'own');
+a = C.freezeAuth(a, C.syncPrivate(a, [3]), { 3: 'system' });        // ajustes: own -> system
+assert.equal(C.authMode(a, 3, 'system'), 'own', 'bloqueado: conserva su modo');
+a = C.freezeAuth(a, C.tick(a, 0), { 3: 'system' });
+assert.equal(C.authMode(a, 3, 'system'), 'own', 'otra transición tampoco lo cambia');
+let b = C.freezeAuth(null, C.start([4]), {});                       // sin modo: sistema
+b = C.freezeAuth(b, C.syncPrivate(b, [4]), { 4: 'own' });           // ajustes: system -> own
+assert.equal(C.authMode(b, 4, 'own'), 'system');
+a = C.freezeAuth(a, C.unlockOk(a, 3), { 3: 'system' });             // al abrirse lo pierde
+assert.equal(a.authModes['3'], undefined);
+assert.equal(C.authMode(a, 3, 'system'), 'system');
+a = C.freezeAuth(a, C.focusChanged(a, 3, 1, 0, {}), { 3: 'system' }); // y al volver a bloquear, el nuevo
+assert.equal(C.authMode(a, 3, 'own'), 'system');
+a = C.freezeAuth(a, C.lockNow(a, 2), { 2: 'own' });                 // bloqueo puntual también
+assert.equal(C.authMode(a, 2, 'system'), 'own');
+assert.equal(C.authMode(a, 3, 'own'), 'system');
+
 // recargar ajustes no abre lo bloqueado aunque ya no sea privado
 r = C.syncPrivate(C.start([6]), [7]);
 assert.deepEqual(plain(r.privateIds), [7]);
