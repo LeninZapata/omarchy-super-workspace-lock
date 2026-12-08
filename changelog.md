@@ -2,6 +2,10 @@
 
 > What changed, by version (newest first; the last 10 are kept).
 
+## 0.4.7 - 2026-12-08 16:50
+---
+- [fix] A locked workspace now keeps the password type it locked with across a reload of the shell or the plugin: the type is saved in `locked.json` and restored at start. Before, a reload rebuilt it from the current settings, so changing the type under Default and reloading could switch a locked workspace to another password without unlocking it first. Reported in the marketplace review
+
 ## 0.4.6 - 2026-12-08 08:30
 ---
 - [fix] Changing the password type (own or system) in the settings no longer changes how a locked workspace opens: the type it had when it locked is kept until it is unlocked. Its "Password" selector is greyed out with "Locked — unlock it to change its password type", the service refuses the change too, and changing the type under Default only applies to locked workspaces from their next lock. Reported in the marketplace review

@@ -63,6 +63,14 @@ a = C.freezeAuth(a, C.lockNow(a, 2), { 2: 'own' });                 // bloqueo p
 assert.equal(C.authMode(a, 2, 'system'), 'own');
 assert.equal(C.authMode(a, 3, 'own'), 'system');
 
+// recargar el plugin: lo guardado vuelve a los que arrancan bloqueados y gana a los ajustes
+let r2 = C.restoreAuth(C.start([3, 5]), { 3: 'own', 5: 'bogus', 7: 'own' });
+assert.deepEqual(plain(r2.authModes), { 3: 'own' });
+r2 = C.freezeAuth(r2, C.focusChanged(r2, -1, 1, 0, {}), { 3: 'system', 5: 'system' });
+assert.equal(C.authMode(r2, 3, 'system'), 'own', 'reload: conserva el modo congelado');
+assert.equal(C.authMode(r2, 5, 'own'), 'system', 'sin nada guardado: el de los ajustes');
+assert.deepEqual(plain(C.restoreAuth(C.start([]), null).authModes), {});
+
 // recargar ajustes no abre lo bloqueado aunque ya no sea privado
 r = C.syncPrivate(C.start([6]), [7]);
 assert.deepEqual(plain(r.privateIds), [7]);

@@ -135,6 +135,7 @@ Everything can be changed in the settings window (lock icon → **Settings**). T
 |---|---|
 | `~/.config/omarchy/super-workspace-lock/settings.json` | settings and which workspaces are private |
 | `~/.config/omarchy/super-workspace-lock/passwords.json` | per-workspace passwords, as scrypt hashes |
+| `~/.config/omarchy/super-workspace-lock/locked.json` | the password type each locked workspace locked with, kept until it is unlocked |
 | `~/.local/state/omarchy/super-workspace-lock/hidden.json` | the original opacity of windows hidden while their workspace is locked |
 
 The folders are owner-only (`700`, files `600`), enforced at every shell start. Whether a workspace

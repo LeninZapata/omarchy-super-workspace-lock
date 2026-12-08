@@ -49,7 +49,8 @@ Item {
     if (!settingsLoaded) {
       settingsLoaded = true
       applyShortcut()
-      var started = Core.start(ids)
+      // Los que arrancan bloqueados recuperan el modo de clave congelado de antes (locked.json).
+      var started = Core.restoreAuth(Core.start(ids), readLockedModes())
       // Al arrancar: ocultar los bloqueados y devolver lo que quedó oculto de antes
       // (un workspace que dejó de ser privado con el shell apagado).
       Quickshell.execDetached(["python3", "-I", visScript, "sync"].concat(started.lockedIds.map(String)))
@@ -311,9 +312,37 @@ Item {
               + 'mkdir -p "$1"\n'
               + 'chmod 700 "$1"\n'
               + '[ -e "$1/settings.json" ] || [ -L "$1/settings.json" ] || : > "$1/settings.json"\n'
+              + '[ -e "$1/locked.json" ] || [ -L "$1/locked.json" ] || : > "$1/locked.json"\n'
               + 'find "$1" -maxdepth 1 -type f ! -perm 600 -exec chmod 600 {} +',
               "init", root.configDir]
     onExited: root.storageReady = true
+  }
+
+  // Modo de clave congelado de cada workspace bloqueado (Core.freezeAuth), para que una recarga
+  // del plugin o del shell no lo cambie: { "3": "own" }. Se lee de golpe (blockLoading) al
+  // arrancar, antes del primer setLockState, y se reescribe cuando cambia.
+  FileView {
+    id: lockedFile
+    path: root.storageReady ? root.configDir + "/locked.json" : ""
+    blockLoading: true
+    atomicWrites: true
+    printErrors: false
+  }
+  property string lockedModesText: ""
+
+  function readLockedModes() {
+    var raw = ""
+    try { raw = lockedFile.text() } catch (e) { raw = "" }
+    lockedModesText = raw.trim()
+    try { return JSON.parse(lockedModesText || "{}") } catch (e) { return {} }
+  }
+
+  function saveLockedModes() {
+    if (!settingsLoaded || !storageReady) return
+    var text = JSON.stringify(lockState.authModes || {})
+    if (text === lockedModesText) return
+    lockedModesText = text
+    lockedFile.setText(text + "\n")
   }
 
   FileView {
@@ -332,6 +361,7 @@ Item {
     var before = lockState ? lockState.lockedIds : []
     next = Core.freezeAuth(lockState, next, passwordModes(next.lockedIds))
     lockState = next
+    saveLockedModes()
     activeLocked = Core.isLocked(next, activeWorkspaceId)
     var locked = next.lockedIds.filter(function(id) { return before.indexOf(id) === -1 })
     var opened = before.filter(function(id) { return next.lockedIds.indexOf(id) === -1 })

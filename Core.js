@@ -122,6 +122,20 @@ function freezeAuth(prev, next, modes) {
   return make(next, { authModes: out })
 }
 
+// Al arrancar (o recargar el plugin): los modos congelados que se guardaron en disco
+// (locked.json) vuelven a los workspaces que siguen bloqueados (reparo de HANCORE-linux a la
+// 0.4.6, #16474: sin esto, recargar el shell los reconstruía con los ajustes de ahora). Lo
+// guardado de un workspace que ya no arranca bloqueado se descarta.
+function restoreAuth(state, saved) {
+  var out = {}
+  for (var i = 0; i < state.lockedIds.length; i++) {
+    var k = String(state.lockedIds[i])
+    var m = saved && typeof saved === "object" ? saved[k] : undefined
+    if (m === "own" || m === "system") out[k] = m
+  }
+  return make(state, { authModes: out })
+}
+
 // Con qué clave se abre `id`: la congelada al bloquearlo o, si no hay, `fallback`.
 function authMode(state, id, fallback) {
   var m = (state.authModes || {})[String(id)]
