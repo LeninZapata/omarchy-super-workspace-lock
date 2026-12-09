@@ -71,6 +71,27 @@ assert.equal(C.authMode(r2, 3, 'system'), 'own', 'reload: conserva el modo conge
 assert.equal(C.authMode(r2, 5, 'own'), 'system', 'sin nada guardado: el de los ajustes');
 assert.deepEqual(plain(C.restoreAuth(C.start([]), null).authModes), {});
 
+// locked.json ilegible: falla cerrado, solo la clave del sistema
+assert.deepEqual(plain(C.restoreAuth(C.start([3, 5]), null).authModes), { 3: 'system', 5: 'system' });
+let r3 = C.freezeAuth(C.restoreAuth(C.start([3]), null), C.syncPrivate(C.restoreAuth(C.start([3]), null), [3]), { 3: 'own' });
+assert.equal(C.authMode(r3, 3, 'own'), 'system', 'sigue cerrado hasta desbloquear');
+
+// leer locked.json
+assert.deepEqual(plain(C.parseLockedModes('')), { ok: true, modes: {} });
+assert.deepEqual(plain(C.parseLockedModes('  \n')), { ok: true, modes: {} });
+assert.deepEqual(plain(C.parseLockedModes('{"3":"own","5":"system"}')), { ok: true, modes: { 3: 'own', 5: 'system' } });
+assert.equal(C.parseLockedModes('{"3":"own"').ok, false, 'JSON roto');
+assert.equal(C.parseLockedModes('[1]').ok, false);
+assert.equal(C.parseLockedModes('"own"').ok, false);
+assert.equal(C.parseLockedModes('{"3":"bogus"}').ok, false);
+assert.equal(C.parseLockedModes('{"x":"own"}').ok, false);
+
+// cambios de ajustes que tocarían el modo de un bloqueado
+const lk = C.start([3]);
+assert.equal(C.changesLockedMode(lk, { 3: 'own' }, { 3: 'own' }), false);
+assert.equal(C.changesLockedMode(lk, { 3: 'own' }, { 3: 'system' }), true);
+assert.equal(C.changesLockedMode(C.start([]), {}, {}), false);
+
 // recargar ajustes no abre lo bloqueado aunque ya no sea privado
 r = C.syncPrivate(C.start([6]), [7]);
 assert.deepEqual(plain(r.privateIds), [7]);

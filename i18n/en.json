@@ -75,6 +75,8 @@
   "card.allowed.desc": "Only these work while the blur is up. Red ones are not in Omarchy's keybindings and do nothing.",
   "card.generalLock.desc": "For every workspace left on Default.",
   "general.intro": "Defaults for every workspace. Each workspace can override them in the Workspaces tab.",
+  "error.lockedSave": "Couldn't save the lock state (locked.json). Password type changes for locked workspaces are blocked until it saves.",
+  "error.lockedRead": "locked.json couldn't be read: locked workspaces open with the system password only until they are unlocked.",
   "detail.modeLocked": "Locked — unlock it to change its password type.",
   "detail.ownLocked": "Locked — unlock it to change its password.",
   "detail.locked": "Locked — unlock it to change whether it is private.",

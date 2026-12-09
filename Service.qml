@@ -50,7 +50,12 @@ Item {
       settingsLoaded = true
       applyShortcut()
       // Los que arrancan bloqueados recuperan el modo de clave congelado de antes (locked.json).
-      var started = Core.restoreAuth(Core.start(ids), readLockedModes())
+      var saved = readLockedModes()
+      var started = Core.restoreAuth(Core.start(ids), saved)
+      if (saved === null) {
+        lockedReadFailIds = started.lockedIds.slice()
+        if (lockedReadFailIds.length > 0) notifyError("error.lockedRead")
+      }
       // Al arrancar: ocultar los bloqueados y devolver lo que quedó oculto de antes
       // (un workspace que dejó de ser privado con el shell apagado).
       Quickshell.execDetached(["python3", "-I", visScript, "sync"].concat(started.lockedIds.map(String)))
@@ -227,6 +232,10 @@ Item {
       var was = (settings.workspaces[k] || {}).passwordMode, now = (clean.workspaces[k] || {}).passwordMode
       if (was !== now) return "error: locked"
     }
+    // locked.json sin guardar: nada que cambie el modo de un bloqueado (tampoco por Default).
+    if (authStateUnsaved && Core.changesLockedMode(lockState, passwordModes(lockState.lockedIds),
+                                                   passwordModesOf(clean, lockState.lockedIds)))
+      return "error: lock state not saved"
     settings = clean
     settingsBroken = false
     settingsFile.setText(JSON.stringify(settings, null, 2) + "\n")
@@ -321,28 +330,105 @@ Item {
   // Modo de clave congelado de cada workspace bloqueado (Core.freezeAuth), para que una recarga
   // del plugin o del shell no lo cambie: { "3": "own" }. Se lee de golpe (blockLoading) al
   // arrancar, antes del primer setLockState, y se reescribe cuando cambia.
+  // 0.4.8 (reparo de HANCORE-linux a la 0.4.7): solo cuenta como guardado cuando llega `saved`.
+  // Si la escritura falla se reintenta, se avisa, y mientras tanto los ajustes no pueden cambiar
+  // el modo de un workspace bloqueado (Core.changesLockedMode): así, aunque se recargue con el
+  // archivo viejo, los ajustes siguen dando el mismo modo que tenía al bloquearse.
   FileView {
     id: lockedFile
     path: root.storageReady ? root.configDir + "/locked.json" : ""
     blockLoading: true
+    blockWrites: true
     atomicWrites: true
     printErrors: false
+    onSaved: {
+      // La escritura atómica crea el archivo con la umask del shell: se deja en 600 como el resto.
+      Quickshell.execDetached(["chmod", "600", root.configDir + "/locked.json"])
+      root.lockedSavedText = root.lockedWritingText
+      if (root.lockedSaveError) root.log("locked.json saved again")
+      root.lockedSaveError = false
+    }
+    onSaveFailed: function(error) {
+      if (!root.lockedSaveError) {
+        root.log("locked.json: save failed (" + error + "), retrying")
+        root.notifyError("error.lockedSave")
+      }
+      root.lockedSaveError = true
+    }
+    // Reintento: FileView no reescribe un texto igual al que ya tiene en memoria (aunque la
+    // escritura anterior fallara), así que primero se relee del disco y luego se escribe. Si el
+    // disco ya tiene lo pendiente, eso cuenta como guardado.
+    onLoaded: root.afterLockedReload(true)
+    onLoadFailed: root.afterLockedReload(false)
   }
-  property string lockedModesText: ""
+  property bool lockedRetrying: false
 
+  function afterLockedReload(found) {
+    if (!lockedRetrying) return
+    lockedRetrying = false
+    if (found && String(lockedFile.text()).trim() === lockedPendingText) {
+      lockedSavedText = lockedPendingText
+      if (lockedSaveError) log("locked.json saved again")
+      lockedSaveError = false
+      return
+    }
+    writeLockedModes()
+  }
+  property string lockedPendingText: ""   // lo que debe haber en disco
+  property string lockedWritingText: ""   // lo que se está escribiendo
+  property string lockedSavedText: ""     // lo que el disco confirmó
+  property bool lockedSaveError: false
+  // locked.json no se pudo leer al arrancar: estos workspaces abren solo con la clave del
+  // sistema (Core.restoreAuth con null) y el aviso sigue mientras alguno siga bloqueado.
+  property var lockedReadFailIds: []
+  readonly property bool authStateUnsaved: lockedSaveError || lockedPendingText !== lockedSavedText
+  readonly property string authStateError: lockedSaveError ? "error.lockedSave"
+                                         : (lockedReadFailIds.length > 0 ? "error.lockedRead" : "")
+
+  Timer {
+    id: lockedRetry
+    interval: 5000
+    repeat: true
+    running: root.settingsLoaded && root.authStateUnsaved
+    onTriggered: { root.lockedRetrying = true; lockedFile.reload() }
+  }
+
+  // Al arrancar: el modo guardado de cada uno, o null si el archivo existe pero está ilegible.
   function readLockedModes() {
     var raw = ""
     try { raw = lockedFile.text() } catch (e) { raw = "" }
-    lockedModesText = raw.trim()
-    try { return JSON.parse(lockedModesText || "{}") } catch (e) { return {} }
+    var parsed = Core.parseLockedModes(raw)
+    lockedSavedText = raw.trim()
+    lockedPendingText = lockedSavedText
+    if (!parsed.ok) {
+      log("locked.json unreadable: locked workspaces open with the system password only")
+      return null
+    }
+    return parsed.modes
   }
 
   function saveLockedModes() {
     if (!settingsLoaded || !storageReady) return
     var text = JSON.stringify(lockState.authModes || {})
-    if (text === lockedModesText) return
-    lockedModesText = text
-    lockedFile.setText(text + "\n")
+    if (text === lockedPendingText && !lockedSaveError) return
+    lockedPendingText = text
+    writeLockedModes()
+  }
+
+  function writeLockedModes() {
+    if (!storageReady || lockedPendingText === "") return
+    lockedWritingText = lockedPendingText
+    lockedFile.setText(lockedPendingText + "\n")
+  }
+
+  // Aviso visible (notificación crítica de Omarchy) con el texto traducido de `key`; si las
+  // traducciones aún no cargaron (arranque), en inglés.
+  function notifyError(key) {
+    var en = { "error.lockedSave": "Couldn't save the lock state (locked.json). Password type changes for locked workspaces are blocked until it saves.",
+               "error.lockedRead": "locked.json couldn't be read: locked workspaces open with the system password only until they are unlocked." }
+    var msg = translations ? translations.t(key) : key
+    if (!msg || msg === key) msg = en[key] || key
+    Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "Super Workspace Lock", "Super Workspace Lock", msg])
   }
 
   FileView {
@@ -362,6 +448,8 @@ Item {
     next = Core.freezeAuth(lockState, next, passwordModes(next.lockedIds))
     lockState = next
     saveLockedModes()
+    if (lockedReadFailIds.length > 0)
+      lockedReadFailIds = lockedReadFailIds.filter(function(id) { return next.lockedIds.indexOf(id) !== -1 })
     activeLocked = Core.isLocked(next, activeWorkspaceId)
     var locked = next.lockedIds.filter(function(id) { return before.indexOf(id) === -1 })
     var opened = before.filter(function(id) { return next.lockedIds.indexOf(id) === -1 })
@@ -372,9 +460,10 @@ Item {
   }
 
   // Modo de clave de los ajustes de ahora para esos workspaces ({ id: "own"|"system" }).
-  function passwordModes(ids) {
+  function passwordModes(ids) { return passwordModesOf(settings, ids) }
+  function passwordModesOf(conf, ids) {
     var out = {}
-    for (var i = 0; i < ids.length; i++) out[String(ids[i])] = Settings.effective(settings, ids[i]).passwordMode
+    for (var i = 0; i < ids.length; i++) out[String(ids[i])] = Settings.effective(conf, ids[i]).passwordMode
     return out
   }
 
@@ -669,6 +758,8 @@ Item {
         locked: root.lockState.lockedIds,
         pending: root.lockState.pending,
         authModes: root.lockState.authModes || {},
+        authStateUnsaved: root.authStateUnsaved,
+        authStateError: root.authStateError,
         gateOn: root.gateOn,
         gateQueue: root.gateQueue.length,
         blurActive: root.blurActive,

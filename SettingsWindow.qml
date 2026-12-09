@@ -93,7 +93,7 @@ FloatingWindow {
       else if (r === "switch") saveDefault("idleSwitch", cycle(["off", "on"], defs.idleSwitch, dir))
       else if (r === "switchTime") saveDefault("idleSwitchSeconds", stepIdle(defs.idleSwitchSeconds, dir))
       else if (r === "switchTarget") saveDefault("idleSwitchTarget", stepTarget(defs.idleSwitchTarget, dir))
-      else if (r === "password") saveDefault("passwordMode", cycle(["system", "own"], defs.passwordMode, dir))
+      else if (r === "password" && !defaultModeBlocked) saveDefault("passwordMode", cycle(["system", "own"], defs.passwordMode, dir))
     }
   }
 
@@ -122,6 +122,10 @@ FloatingWindow {
   readonly property bool lockedInheritsPassword: !!lockState && lockState.lockedIds.some(function(id) {
     return !(settings.workspaces[String(id)] || {}).passwordMode
   })
+  // locked.json sin guardar o ilegible (Service.authStateError): el aviso va en las tarjetas de
+  // clave y, sin guardar, el modo de Default no se toca si algún bloqueado lo hereda.
+  readonly property string authStateError: service ? service.authStateError : ""
+  readonly property bool defaultModeBlocked: !!service && service.authStateUnsaved && lockedInheritsPassword
   readonly property bool selectedHasOwn: service ? service.ownPasswordIds.indexOf(selectedWorkspace) !== -1 : false
 
   title: strings ? strings.t("settings.title") : "Super Workspace Lock"
@@ -722,7 +726,8 @@ FloatingWindow {
                 title: win.t("card.password")
                 hasCursor: win.currentRow === "password"
                 note: win.defaultNote("passwordMode")
-                description: win.selectedLocked ? win.t("detail.modeLocked") : win.t("card.password.desc")
+                description: (win.selectedLocked ? win.t("detail.modeLocked") : win.t("card.password.desc"))
+                             + (win.authStateError ? " " + win.t(win.authStateError) : "")
                 fontFamily: win.fontFamily
                 ButtonGroup {
                   objectName: "wsPasswordMode"
@@ -962,11 +967,14 @@ FloatingWindow {
               width: parent.width
               title: win.t("card.password")
               description: win.t("card.password.desc") + (win.lockedInheritsPassword ? " " + win.t("card.password.lockedNote") : "")
+                           + (win.authStateError ? " " + win.t(win.authStateError) : "")
               fontFamily: win.fontFamily
               hasCursor: win.currentRow === "password"
               ButtonGroup {
                 objectName: "defPasswordMode"
                 focusable: false
+                enabled: !win.defaultModeBlocked
+                opacity: enabled ? 1 : 0.5
                 options: [{ value: "system", label: win.t("settings.passwordSystem") }, { value: "own", label: win.t("settings.passwordOwn") }]
                 value: win.defs.passwordMode
                 foreground: win.fg; background: win.bg; accent: win.accent; fontFamily: win.fontFamily; fontSize: Style.font.caption

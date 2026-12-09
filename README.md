@@ -140,6 +140,9 @@ Everything can be changed in the settings window (lock icon → **Settings**). T
 
 The folders are owner-only (`700`, files `600`), enforced at every shell start. Whether a workspace
 is locked is never saved: after a restart every private workspace starts locked.
+If `locked.json` can't be saved you get a notification, and password type changes for locked
+workspaces wait until it saves; if it can't be read at start, locked workspaces open with the
+system password only until they are unlocked.
 
 What locked, when and why (idle, leaving the workspace, the shortcut, the session lock…) goes to
 the journal, without passwords or window titles: `journalctl --user -t super-workspace-lock`.

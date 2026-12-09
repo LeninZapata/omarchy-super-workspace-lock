@@ -126,14 +126,41 @@ function freezeAuth(prev, next, modes) {
 // (locked.json) vuelven a los workspaces que siguen bloqueados (reparo de HANCORE-linux a la
 // 0.4.6, #16474: sin esto, recargar el shell los reconstruía con los ajustes de ahora). Lo
 // guardado de un workspace que ya no arranca bloqueado se descarta.
+// `saved` = null: locked.json existe pero no se pudo leer → se falla cerrado (0.4.8): todo
+// bloqueado se abre solo con la clave del sistema (la que abre siempre) hasta desbloquearlo.
 function restoreAuth(state, saved) {
   var out = {}
   for (var i = 0; i < state.lockedIds.length; i++) {
     var k = String(state.lockedIds[i])
+    if (saved === null) { out[k] = "system"; continue }
     var m = saved && typeof saved === "object" ? saved[k] : undefined
     if (m === "own" || m === "system") out[k] = m
   }
   return make(state, { authModes: out })
+}
+
+// Lee el texto de locked.json: { ok, modes }. Vacío = primera vez (ok, sin nada). JSON roto,
+// algo que no es un objeto o un modo desconocido = ilegible (ok: false).
+function parseLockedModes(raw) {
+  var t = String(raw || "").trim()
+  if (t === "") return { ok: true, modes: {} }
+  var d = null
+  try { d = JSON.parse(t) } catch (e) { return { ok: false, modes: null } }
+  if (!d || typeof d !== "object" || Array.isArray(d)) return { ok: false, modes: null }
+  for (var k in d) {
+    if (!(parseInt(k, 10) > 0) || (d[k] !== "own" && d[k] !== "system")) return { ok: false, modes: null }
+  }
+  return { ok: true, modes: d }
+}
+
+// ¿Cambiar los ajustes de `before` a `after` ({ id: modo } efectivos) cambiaría el modo de algún
+// workspace bloqueado? Mientras locked.json no está guardado, ese cambio se rechaza (0.4.8).
+function changesLockedMode(state, before, after) {
+  for (var i = 0; i < state.lockedIds.length; i++) {
+    var k = String(state.lockedIds[i])
+    if ((before || {})[k] !== (after || {})[k]) return true
+  }
+  return false
 }
 
 // Con qué clave se abre `id`: la congelada al bloquearlo o, si no hay, `fallback`.

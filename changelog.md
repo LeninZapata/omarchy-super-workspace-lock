@@ -2,6 +2,11 @@
 
 > What changed, by version (newest first; the last 10 are kept).
 
+## 0.4.8 - 2026-12-08 19:05
+---
+- [fix] The saved password type of locked workspaces (`locked.json`) now counts as saved only once the write is confirmed. If saving fails, it is retried every 5 seconds, a critical notification says so, and until it saves the settings refuse any change that would give a locked workspace another password type (also through Default). Reported in the marketplace review
+- [fix] If `locked.json` exists but can't be read, locked workspaces fail closed: they open with the system password only until they are unlocked, and a notification and the Password cards in the settings say why
+
 ## 0.4.7 - 2026-12-08 16:50
 ---
 - [fix] A locked workspace now keeps the password type it locked with across a reload of the shell or the plugin: the type is saved in `locked.json` and restored at start. Before, a reload rebuilt it from the current settings, so changing the type under Default and reloading could switch a locked workspace to another password without unlocking it first. Reported in the marketplace review

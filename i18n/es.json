@@ -75,6 +75,8 @@
   "card.allowed.desc": "Solo estos funcionan con el blur puesto. Los rojos no están en los atajos de Omarchy y no hacen nada.",
   "card.generalLock.desc": "Para todo workspace que esté en «Por defecto».",
   "general.intro": "Valores por defecto para todos los workspaces. Cada uno puede cambiarlos en la pestaña Workspaces.",
+  "error.lockedSave": "No se pudo guardar el estado del bloqueo (locked.json). Los cambios de tipo de clave de los workspaces bloqueados están parados hasta que se guarde.",
+  "error.lockedRead": "No se pudo leer locked.json: los workspaces bloqueados se abren solo con la clave del sistema hasta que se desbloquean.",
   "detail.modeLocked": "Bloqueado: desbloquéalo para cambiar su tipo de clave.",
   "detail.ownLocked": "Bloqueado: desbloquéalo para cambiar su clave.",
   "detail.locked": "Bloqueado: desbloquéalo para cambiar si es privado.",
