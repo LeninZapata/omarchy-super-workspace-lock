@@ -358,9 +358,16 @@ Item {
     // Reintento: FileView no reescribe un texto igual al que ya tiene en memoria (aunque la
     // escritura anterior fallara), así que primero se relee del disco y luego se escribe. Si el
     // disco ya tiene lo pendiente, eso cuenta como guardado.
-    onLoaded: root.afterLockedReload(true)
-    onLoadFailed: root.afterLockedReload(false)
+    // `lockedLoad` guarda cómo fue la última lectura (0.4.9): la de arranque la usa
+    // readLockedModes() para separar "no existe" de "no se pudo leer". Ojo: `loaded` de FileView
+    // vale true también cuando la lectura falla (sin permiso, es una carpeta), por eso la señal.
+    onLoaded: { root.lockedLoad = "ok"; root.afterLockedReload(true) }
+    onLoadFailed: function(error) {
+      root.lockedLoad = error === FileViewError.FileNotFound ? "missing" : "failed:" + FileViewError.toString(error)
+      root.afterLockedReload(false)
+    }
   }
+  property string lockedLoad: ""   // "" = sin noticia de la lectura (cuenta como ilegible)
   property bool lockedRetrying: false
 
   function afterLockedReload(found) {
@@ -393,15 +400,18 @@ Item {
     onTriggered: { root.lockedRetrying = true; lockedFile.reload() }
   }
 
-  // Al arrancar: el modo guardado de cada uno, o null si el archivo existe pero está ilegible.
+  // Al arrancar: el modo guardado de cada uno, o null si no se pudo leer. Con blockLoading la
+  // señal de la lectura (onLoaded/onLoadFailed) llega antes de que text() vuelva. Solo un archivo
+  // que NO EXISTE cuenta como primera vez; cualquier otro fallo de lectura falla cerrado.
   function readLockedModes() {
     var raw = ""
-    try { raw = lockedFile.text() } catch (e) { raw = "" }
-    var parsed = Core.parseLockedModes(raw)
-    lockedSavedText = raw.trim()
+    try { raw = String(lockedFile.text()) } catch (e) { raw = ""; lockedLoad = "failed:" + e }
+    var parsed = Core.readLockedModes(lockedLoad, raw)
+    lockedSavedText = parsed.ok ? raw.trim() : ""
     lockedPendingText = lockedSavedText
     if (!parsed.ok) {
-      log("locked.json unreadable: locked workspaces open with the system password only")
+      log("locked.json unreadable (" + (lockedLoad === "ok" ? "invalid content" : (lockedLoad || "no read result"))
+          + "): locked workspaces open with the system password only")
       return null
     }
     return parsed.modes

@@ -126,7 +126,7 @@ function freezeAuth(prev, next, modes) {
 // (locked.json) vuelven a los workspaces que siguen bloqueados (reparo de HANCORE-linux a la
 // 0.4.6, #16474: sin esto, recargar el shell los reconstruía con los ajustes de ahora). Lo
 // guardado de un workspace que ya no arranca bloqueado se descarta.
-// `saved` = null: locked.json existe pero no se pudo leer → se falla cerrado (0.4.8): todo
+// `saved` = null: locked.json no se pudo leer (Core.readLockedModes) → se falla cerrado (0.4.8): todo
 // bloqueado se abre solo con la clave del sistema (la que abre siempre) hasta desbloquearlo.
 function restoreAuth(state, saved) {
   var out = {}
@@ -151,6 +151,17 @@ function parseLockedModes(raw) {
     if (!(parseInt(k, 10) > 0) || (d[k] !== "own" && d[k] !== "system")) return { ok: false, modes: null }
   }
   return { ok: true, modes: d }
+}
+
+// Resultado de LEER locked.json al arrancar (0.4.9, reparo de HANCORE-linux a la 0.4.8: un fallo
+// de lectura devolvía "" y pasaba por primera vez). `read` dice cómo fue la lectura: "ok" = se
+// leyó y manda el texto · "missing" = el archivo no existe = primera vez · cualquier otra cosa
+// (sin permiso, no es un archivo, error desconocido, o ninguna noticia de la lectura) = ilegible
+// → { ok: false } y se falla cerrado. Solo "missing" cuenta como nuevo.
+function readLockedModes(read, raw) {
+  if (read === "missing") return { ok: true, modes: {} }
+  if (read !== "ok") return { ok: false, modes: null }
+  return parseLockedModes(raw)
 }
 
 // ¿Cambiar los ajustes de `before` a `after` ({ id: modo } efectivos) cambiaría el modo de algún

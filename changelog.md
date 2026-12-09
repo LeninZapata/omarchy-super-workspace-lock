@@ -2,6 +2,10 @@
 
 > What changed, by version (newest first; the last 10 are kept).
 
+## 0.4.9 - 2026-12-09 11:15
+---
+- [fix] A `locked.json` that can't be read at start (no permission, not a file, any read error) is no longer taken for a first start: locked workspaces fail closed and open with the system password only, instead of taking the password type the settings give now. Only a missing or empty file counts as a first start. Reported in the marketplace review
+
 ## 0.4.8 - 2026-12-08 19:05
 ---
 - [fix] The saved password type of locked workspaces (`locked.json`) now counts as saved only once the write is confirmed. If saving fails, it is retried every 5 seconds, a critical notification says so, and until it saves the settings refuse any change that would give a locked workspace another password type (also through Default). Reported in the marketplace review

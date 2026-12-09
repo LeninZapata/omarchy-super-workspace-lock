@@ -86,6 +86,20 @@ assert.equal(C.parseLockedModes('"own"').ok, false);
 assert.equal(C.parseLockedModes('{"3":"bogus"}').ok, false);
 assert.equal(C.parseLockedModes('{"x":"own"}').ok, false);
 
+// 0.4.9: separar "no existe" (primera vez) de "no se pudo leer" (falla cerrado)
+assert.deepEqual(plain(C.readLockedModes('missing', '')), { ok: true, modes: {} }, 'no existe = primera vez');
+assert.deepEqual(plain(C.readLockedModes('ok', '')), { ok: true, modes: {} }, 'vacío (lo crea el init) = primera vez');
+assert.deepEqual(plain(C.readLockedModes('ok', '{"3":"own"}')), { ok: true, modes: { 3: 'own' } });
+assert.equal(C.readLockedModes('ok', '{"3":').ok, false);
+for (const bad of ['failed:PermissionDenied', 'failed:NotAFile', 'failed:Unknown', '', undefined]) {
+  assert.equal(C.readLockedModes(bad, '').ok, false, 'fallo de lectura ' + bad + ' no es primera vez');
+  assert.equal(C.readLockedModes(bad, '{"3":"own"}').ok, false);
+}
+// el camino del arranque con un fallo de lectura: el bloqueado queda en "system", no en lo de los ajustes
+const rf = C.readLockedModes('failed:PermissionDenied', '');
+const st = C.restoreAuth(C.start([3]), rf.ok ? rf.modes : null);
+assert.equal(C.authMode(C.freezeAuth(st, C.syncPrivate(st, [3]), { 3: 'own' }), 3, 'own'), 'system');
+
 // cambios de ajustes que tocarían el modo de un bloqueado
 const lk = C.start([3]);
 assert.equal(C.changesLockedMode(lk, { 3: 'own' }, { 3: 'own' }), false);
