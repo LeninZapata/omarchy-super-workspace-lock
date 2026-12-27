@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // Monitor minimalista con el número del workspace. Gris si es público, color de
 // acento si es privado, rojo con candado si está bloqueado.
@@ -8,8 +9,8 @@ Item {
 
   property int number: 1
   property string status: "public"        // public | private | locked
-  property color foreground: Color.menu.text
-  property color accent: Color.accent
+  property color foreground: Commons.Color.menu.text
+  property color accent: Commons.Color.accent
   property color lockedColor: "#e06c75"    // rojo fijo: Color.urgent es gris en algunos temas
   property string fontFamily: Style.font.menuFamily
   property real size: 1.0

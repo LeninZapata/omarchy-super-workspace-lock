@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // Una fila de ajuste con la piel de super-clipboard: tarjeta con borde, título y
@@ -11,8 +12,8 @@ BorderSurface {
   property string description: ""
   // Línea atenuada bajo la descripción: el valor por defecto de una opción en «Por defecto».
   property string note: ""
-  property color foreground: Color.menu.text
-  property color accent: Color.accent
+  property color foreground: Commons.Color.menu.text
+  property color accent: Commons.Color.accent
   property string fontFamily: Style.font.menuFamily
   property bool below: false
   // Cursor de teclado sobre esta tarjeta (la ventana de ajustes la marca en acento).

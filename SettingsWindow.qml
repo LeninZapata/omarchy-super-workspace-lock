@@ -18,9 +18,9 @@ FloatingWindow {
   property var strings: null
 
   // ------------------------------------------------------------------ tema
-  readonly property color bg: Color.menu.background
-  readonly property color fg: Color.menu.text
-  readonly property color accent: Color.accent
+  readonly property color bg: Commons.Color.menu.background
+  readonly property color fg: Commons.Color.menu.text
+  readonly property color accent: Commons.Color.accent
   readonly property color mutedFg: Util.alpha(fg, 0.55)
   readonly property color lineColor: Util.alpha(fg, 0.14)
   readonly property color chipBg: Util.alpha(fg, 0.07)
@@ -419,7 +419,7 @@ FloatingWindow {
               width: wsList.width
               height: Style.space(52)
               radius: Style.cornerRadius
-              color: selected ? Color.menu.selectedBackground : (rowMouse.containsMouse ? win.chipBg : "transparent")
+              color: selected ? Commons.Color.menu.selectedBackground : (rowMouse.containsMouse ? win.chipBg : "transparent")
 
               WorkspaceIcon {
                 id: wsIcon
@@ -445,7 +445,7 @@ FloatingWindow {
                   width: parent.width
                   textFormat: Text.PlainText
                   text: win.strings ? win.strings.t("panel.workspace").arg(wsRow.modelData) : ""
-                  color: wsRow.focused ? Color.menu.selectedText : win.fg
+                  color: wsRow.focused ? Commons.Color.menu.selectedText : win.fg
                   font.family: win.fontFamily
                   font.pixelSize: Style.font.body
                   font.bold: wsRow.selected

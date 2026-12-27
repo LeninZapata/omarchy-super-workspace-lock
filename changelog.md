@@ -2,6 +2,10 @@
 
 > What changed, by version (newest first; the last 10 are kept).
 
+## 0.4.10 - 2026-12-26 23:02
+---
+- [fix] Qt 6.12 compatibility: the settings window, its cards and the workspace icons now take the theme colors through `Commons.Color`. Qt 6.12 adds its own `Color` type, which can hide the theme's one when it is used without a prefix and leave those colors black. Reported by the marketplace's Omarchy compatibility check
+
 ## 0.4.9 - 2026-12-09 11:15
 ---
 - [fix] A `locked.json` that can't be read at start (no permission, not a file, any read error) is no longer taken for a first start: locked workspaces fail closed and open with the system password only, instead of taking the password type the settings give now. Only a missing or empty file counts as a first start. Reported in the marketplace review
